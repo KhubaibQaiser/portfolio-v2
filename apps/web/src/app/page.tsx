@@ -51,6 +51,7 @@ export default async function HomePage() {
         companiesCount={companiesCount}
         name={siteConfig.name}
       />
+      <FeaturedProjectsSection projects={featuredProjects} />
       <Testimonials testimonials={testimonials} />
       <WhyHireMeSection highlights={about.highlights} />
       <StatDivider
@@ -70,7 +71,6 @@ export default async function HomePage() {
         label="Users impacted by my work"
         variant="accent"
       /> */}
-      <FeaturedProjectsSection projects={featuredProjects} />
       <BuiltWithSection techStack={siteConfig.tech_stack} />
       <ContactSection email={siteConfig.email} />
     </>
