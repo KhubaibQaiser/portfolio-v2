@@ -42,6 +42,15 @@ test("studio actions and master switches work in reduced motion", async ({ page 
   });
   await page.getByRole("button", { name: "Room controls" }).click();
   await page.locator("#actions").click();
+  await expect(page.locator("#places button")).toHaveText([
+    "Wave",
+    "Coffee",
+    "Work",
+    "Run",
+    "Play",
+    "Sleep",
+    "Freshen up",
+  ]);
   await page.locator("#places").getByText("Work", { exact: true }).click();
   await page.setViewportSize({ width: 320, height: 740 });
   const roomBounds = await page.locator("#gl").boundingBox();
@@ -73,10 +82,12 @@ test("studio actions and master switches work in reduced motion", async ({ page 
   await expect(page.locator("#score")).toContainText("1/15", { timeout: 10000 });
 });
 
-test("phones automatically enter lite mode and can release WebGL", async ({ page }) => {
+test("capable phones start at full detail and can release WebGL", async ({ page }) => {
   // Headless Chromium may only expose software WebGL. Simulate a successful
   // capability check, keeping the real renderer, user controls and disposal.
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 4 });
+    Object.defineProperty(navigator, "deviceMemory", { value: undefined });
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = new Proxy(get, {
       apply(target, canvas, args) {
@@ -95,7 +106,7 @@ test("phones automatically enter lite mode and can release WebGL", async ({ page
   await page.getByRole("button", { name: "Room controls" }).click();
   await expect(page.getByRole("button", { name: "Lite mode" })).toHaveAttribute(
     "aria-pressed",
-    "true",
+    "false",
   );
   await page.getByRole("button", { name: "Exit 3D" }).click();
   await expect(page.locator("#poster")).toBeVisible();
@@ -217,6 +228,12 @@ test("game effects are opt-in, survive a reload and can be muted during play", a
       (document.documentElement.dataset[key] = String(
         Number(document.documentElement.dataset[key] ?? 0) + 1,
       ));
+    const playBuffer = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+      record("tones");
+      if (this.buffer && this.buffer.duration > 9) record("samples");
+      playBuffer.call(this, when, offset, duration);
+    };
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (when) {
       record("tones");
@@ -243,7 +260,13 @@ test("game effects are opt-in, survive a reload and can be muted during play", a
       return [Number(tones ?? 0), Number(pulses ?? 0)];
     });
   expect(await counts()).toEqual([0, 0]);
+  const loaded = page.waitForResponse(
+    (response) =>
+      response.url().includes("studio-foley") && response.url().includes(".mp3"),
+    { timeout: 10000 },
+  );
   await sound.click();
+  expect((await loaded).ok()).toBe(true);
   await haptics.click();
   await page.reload();
   await play.click();
@@ -252,6 +275,7 @@ test("game effects are opt-in, survive a reload and can be muted during play", a
   await game.getByText("Serve", { exact: true }).click();
   const served = await counts();
   await expect(page.locator("#score")).toContainText("1/15");
+  await expect(page.locator("html")).toHaveAttribute("data-samples", /^[1-9]/);
   const impact = await counts();
   expect(impact[0]).toBeGreaterThan(served[0]!);
   expect(impact[1]).toBeGreaterThan(served[1]!);
@@ -260,4 +284,88 @@ test("game effects are opt-in, survive a reload and can be muted during play", a
   const muted = await counts();
   await expect(page.locator("#score")).toContainText("2 lives");
   expect(await counts()).toEqual(muted);
+});
+
+test("full-screen chat keeps the thread and draft with a reachable composer", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/studio");
+  await page.getByRole("button", { name: "Open AI chat" }).click();
+  const chat = page.getByRole("dialog");
+  const question = chat.getByRole("textbox", { name: "Question" });
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({ status: 429, json: { retryAfterSeconds: 60 } }),
+  );
+  await question.fill("What do you build?");
+  await question.press("Enter");
+  await expect(chat.getByRole("alert")).toBeVisible();
+  await question.fill("Tell me about remote work");
+  await chat.getByRole("button", { name: "Expand chat to full screen" }).click();
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [320, 390],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => chat.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+    await expect(question).toBeInViewport({ ratio: 1 });
+    await expect(chat.getByRole("log")).toContainText("What do you build?");
+  }
+  await chat.getByRole("button", { name: "Restore chat window" }).click();
+  await expect(question).toHaveValue("Tell me about remote work");
+  await expect(chat.getByRole("log")).toContainText("What do you build?");
+  await page.keyboard.press("Escape");
+  await expect(chat).not.toBeVisible();
+});
+
+test("room speed, desk decisions and basketball work with the routine paused", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/studio");
+  await page.getByRole("button", { name: "Explore in 3D" }).click();
+  const motion = page.getByRole("button", { name: "Resume room" });
+  await expect(motion).toBeVisible({ timeout: 20000 });
+  await motion.click({ delay: 620 });
+  await page.getByRole("button", { name: "1.5×", exact: true }).click();
+  await expect(motion).toContainText("1.5×");
+  const tools = page.getByRole("button", { name: "Room controls" });
+  await tools.click();
+  await page.locator("#actions").click();
+  await page.locator("#places").getByText("Coffee", { exact: true }).click();
+  await page.locator("#context").getByText("Coffee break", { exact: true }).click();
+  await expect(page.locator("#activity")).toHaveText("Sipping coffee");
+  await page.locator("#context").getByText("Work", { exact: true }).click();
+  const session = page.locator("#desk-session");
+  await expect(session).toContainText("How can we make search");
+  const step = page.getByRole("button", { name: "Next line" });
+  await step.click();
+  await expect(session).toContainText("Claude");
+  await step.click();
+  await expect(session).toContainText("Cancel stale requests");
+  await tools.click();
+  await page.locator("#map").click();
+  await page.locator("#places").getByText("Play area", { exact: true }).click();
+  const tray = page.locator("#context");
+  await expect(tray.getByText("Start game")).toHaveCount(0);
+  await tray.getByText("Turn TV on").click();
+  await expect(tray.getByText("Start game")).toBeVisible();
+  await tray.getByText("Light off").click();
+  await tray.getByText("Turn TV off").click();
+  await expect(tray.getByText("Light on")).toBeVisible();
+  await tools.click();
+  await page.locator("#map").click();
+  await page.locator("#places").getByText("Basketball", { exact: true }).click();
+  await expect(session).toBeHidden();
+  const score = page.locator("#context output");
+  await expect(score).toHaveText("Baskets · 0");
+  const shoot = page.getByRole("button", { name: "Shoot", exact: true });
+  await shoot.press("Enter");
+  await expect(score).toHaveText("Baskets · 1", { timeout: 12000 });
+  await page.getByRole("button", { name: "Return ball" }).click();
+  await expect(score).toHaveText("Baskets · 1");
+  await expect(motion).toBeVisible();
 });

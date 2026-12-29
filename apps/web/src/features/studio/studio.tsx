@@ -2,7 +2,17 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
-import { Box, ArrowLeft, Sparkles, X, Volume2, VolumeX, Vibrate } from "lucide-react";
+import {
+  Box,
+  ArrowLeft,
+  Sparkles,
+  X,
+  Volume2,
+  VolumeX,
+  Vibrate,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
 import { usePathname } from "next/navigation";
 import { icons } from "./icons";
 import {
@@ -179,6 +189,7 @@ export function Studio({
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<Panel | null>(null),
     [guide, setGuide] = useState<number>();
+  const [expanded, setExpanded] = useState(false);
   const [chatLoaded, setChatLoaded] = useState(false);
   const first = firstNameFromDisplayName(data.name);
   const open = useCallback((key: Panel, agent?: number) => {
@@ -187,6 +198,24 @@ export function Studio({
     if (key === "chat") setChatLoaded(true);
     capturePortfolioEvent(PortfolioEvents.studioPanel, { panel: key });
   }, []);
+  useEffect(() => {
+    const el = dialog.current,
+      viewport = window.visualViewport;
+    if (panel !== "chat" || !el || !viewport) return;
+    const resize = () => {
+      el.style.setProperty("--viewport-height", viewport.height + "px");
+      el.style.setProperty("--viewport-top", viewport.offsetTop + "px");
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+      el.style.removeProperty("--viewport-height");
+      el.style.removeProperty("--viewport-top");
+    };
+  }, [panel]);
   useEffect(() => {
     if (panel) {
       dialog.current?.showModal();
@@ -252,14 +281,33 @@ export function Studio({
         )}
         <dialog
           ref={dialog}
-          className={panel === "experience" ? "career" : ""}
+          className={
+            panel === "experience" ? "career" : panel === "chat" ? "chat-panel" : ""
+          }
+          data-expanded={(panel === "chat" && expanded) || undefined}
           aria-labelledby="panelHeading"
-          onClose={() => setPanel(null)}
+          onClose={() => {
+            setPanel(null);
+            setExpanded(false);
+          }}
         >
           <div className="row">
             <h2 id="panelHeading">
               {panel === "chat" ? "Ask " + first : panel ? titles[panel] : ""}
             </h2>
+            {panel === "chat" && (
+              <button
+                className="expand-chat"
+                type="button"
+                aria-label={
+                  expanded ? "Restore chat window" : "Expand chat to full screen"
+                }
+                title={expanded ? "Restore chat window" : "Expand chat to full screen"}
+                onClick={() => setExpanded((v) => !v)}
+              >
+                {expanded ? <Minimize2 size={19} /> : <Maximize2 size={19} />}
+              </button>
+            )}
             <button
               className="dismiss"
               onClick={() => dialog.current?.close()}
@@ -299,7 +347,7 @@ export function Studio({
             </>
           )}
           {chatLoaded && (
-            <div hidden={panel !== "chat"}>
+            <div className="chat-body" hidden={panel !== "chat"}>
               <StudioChat active={panel === "chat"} guide={guide} name={first} />
             </div>
           )}

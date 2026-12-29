@@ -2,6 +2,8 @@ import * as T from "three";
 import { icons } from "./icons";
 import { agents } from "./data";
 import { likeness } from "./portrait";
+import { createRally } from "./arcade";
+import { makeHoop } from "./hoop";
 import { basketball } from "./physics";
 import { geo, paintEarth } from "./earth";
 export async function createWorld(renderer, lite, locations, invalidate, yieldForInput) {
@@ -519,9 +521,11 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
     box(b, 0, 0.15, 0, 0.233, 0.24, 0.201, color, 0.086);
     box(b, 0, 0.32, 0, 0.395, 0.282, 0.311, color, 0.105);
     box(b, 0, 0.326, 0.137, 0.321, 0.202, 0.068, dark, 0.032);
+    const eyes = [],
+      hands = [];
     for (let j of [-1, 1]) {
-      ball(b, j * 0.068, 0.328, 0.176, 0.017, 0.043, 0.011, solid(0xabffff));
-      ball(b, j * 0.14, 0.159, 0, 0.04, 0.08, 0.044, color).rotation.z = j * 0.31;
+      eyes.push(ball(b, j * 0.068, 0.328, 0.176, 0.017, 0.043, 0.011, solid(0xabffff)));
+      hands.push(ball(b, j * 0.14, 0.159, 0, 0.04, 0.08, 0.044, color));
       box(b, j * 0.075, 0.04, 0.03, 0.108, 0.06, 0.14, color, 0.028);
     }
     if (ident % 2 === 0) {
@@ -530,18 +534,18 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
     } else
       for (let j of [-1, 1]) cyl(b, j * 0.125, 0.478, 0, 0.005, 0.129, color, 0.068, 5);
     let badge = panel(b, 0, 0.163, 0.108, 0.158, 0.158, logos[ident]);
-    bots.push({ b, y, badge });
+    bots.push({ b, y, badge, eyes, hands });
     return b;
   }
 
   await yieldForInput();
   const room = group(world),
     bedroom = group(world, 0.93, 0, -2.36),
-    kitchen = group(world, -9.55, 0, 0.9),
+    kitchen = group(world, 8.22, 0, -6.31),
     bath = group(world, -8.29, 0, -5.12);
   bedLight.position.copy(bedroom.position);
   deskLight.position.set(2.48, 0, -2.375);
-  tvLight.position.set(3.39, 0, -2.37);
+
   box(room, 0, -0.32, 0, 21.26, 0.61, 14.86, 0x201f3a, 0.2);
   for (let j = 0; j < 32; j++)
     box(
@@ -673,9 +677,10 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   code(lid, 0, 0.31, 0, 0.974, 0.526);
   box(lid, 0, 0.31, -0.06, 1.075, 0.62, 0.038, 0xbac3d5, 0.018);
   ball(desktop, 0.691, 0.091, 0.32, 0.101, 0.071, 0.177, white);
-  cyl(desktop, 1.95, 0.145, 0.438, 0.115, 0.29, cream);
-  cyl(desktop, 1.95, 0.296, 0.438, 0.101, 0.01, 0x471a16);
-  ring(desktop, 2.067, 0.154, 0.438, 0.064, 0.019, cream);
+  const deskCup = group(desktop, 1.95, 0, 0.438);
+  cyl(deskCup, 0, 0.145, 0, 0.115, 0.29, cream);
+  cyl(deskCup, 0, 0.296, 0, 0.101, 0.01, 0x471a16);
+  ring(deskCup, 0.117, 0.154, 0, 0.064, 0.019, cream);
   for (let j = 0; j < 4; j++)
     bot(
       desktop,
@@ -717,12 +722,21 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   lamp(deskLight, 0.51, 3.56, -4.03, pink, 4.5, 3.7);
 
   await yieldForInput();
-  const lounge = group(world, 7.41, 0, -6.92);
+  const lounge = group(world, -10.08, 0, 0.53);
+  lounge.rotation.y = pi / 2;
+  tvLight.position.copy(lounge.position);
+  tvLight.rotation.y = lounge.rotation.y;
   box(lounge, 0, 2.202, -0.034, 4.278, 3.911, 0.222, 0x28243e, 0.09);
   for (let j = -8; j <= 8; j++)
     box(lounge, j * 0.243, 2.233, 0.12, 0.209, 3.827, 0.105, 0x3d3457, 0.015);
   box(lounge, 0, 2.49, 0.261, 3.795, 2.225, 0.17, 0x111324, 0.081);
-  const tv = city(lounge, 0, 2.49, 0.35, 3.664, 2.064, false);
+  // Keep the dark glass pickable, even when nothing is powered.
+  const tv = group(lounge),
+    picture = group(tv);
+  box(tv, 0, 2.49, 0.35, 3.664, 2.064, 0.01, solid(0x0a0c18));
+  const standby = ball(tv, 1.69, 1.413, 0.357, 0.029, 0.014, 0.012, solid(0xff7469));
+  picture.visible = false;
+  let wallpaper;
   box(lounge, 0, 0.54, 0.512, 4.057, 0.61, 0.78, dark, 0.046);
   for (let j of [-1, 0, 1])
     box(lounge, j * 1.34, 0.54, 0.905, 1.295, 0.513, 0.05, 0x63415a, 0.024);
@@ -740,9 +754,10 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
       0.028,
     ).rotation.z = -j * 0.103;
   box(lounge, 1.606, 1.27, 0.55, 0.154, 0.806, 0.471, dark);
-  strip(tvLight, 4.05, 1.275, -4.302, 3.859, 0.052, 0.057, pink);
-  strip(tvLight, 4.05, 0.247, -3.622, 3.884, 0.032, 0.052, violet);
-  lamp(tvLight, 4.06, 1.45, -3.4, pink, 7, 4);
+  strip(picture, 0.03, 1.275, 0.248, 3.859, 0.052, 0.057, pink);
+  strip(picture, 0.03, 0.247, 0.928, 3.884, 0.032, 0.052, violet);
+  const spill = lamp(picture, 0.04, 2.41, 0.94, pink, 6, 4.2);
+  for (const x of [-1.76, 1.76]) aura(picture, x, 2.48, 0.22, violet, 2.75, 0.4);
   plant(lounge, -1.665, 0.85, 0.56, 0.67);
   box(lounge, 0, 0.037, 4.03, 4.07, 0.056, 5.38, 0x443e89, 0.027);
   for (let x of [-1.83, 1.83]) box(lounge, x, 0.078, 3.78, 0.05, 0.007, 4.5, 0x8f7ebf);
@@ -768,54 +783,134 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   }
   cyl(lounge, 0, 0.562, 3.081, 0.84, 0.088, oak);
   legs(lounge, 0, 0.547, 3.081, 0.778, 0.744, dark);
-  box(lounge, 0, 0.68, 3.111, 0.435, 0.147, 0.226, white, 0.066);
+  const pad = group(world);
+  pad.position.copy(lounge.localToWorld(V(0, 0.68, 3.111)));
+  pad.rotation.y = lounge.rotation.y;
+  box(pad, 0, 0, 0, 0.435, 0.147, 0.226, white, 0.066);
   for (let j of [-1, 1]) {
-    cyl(lounge, j * 0.125, 0.76, 3.1, 0.046, 0.036, dark);
-    ball(lounge, j * 0.167, 0.67, 3.2, 0.09, 0.07, 0.136, white);
+    cyl(pad, j * 0.125, 0.08, -0.011, 0.046, 0.036, dark);
+    ball(pad, j * 0.167, -0.01, 0.089, 0.09, 0.07, 0.136, white);
   }
-  const shade = group(tvLight, 4.02, 0, -4.55);
-  lightstand(lounge, shade, 1.92, 0, 3.89, 2.18);
-  ball(lounge, -1.633, 0.386, 8.11, 0.873, 0.446, 0.831, 0xcc547a);
-  ball(lounge, -1.583, 0.668, 8.426, 0.778, 0.553, 0.503, 0xd45785);
+  box(pad, 0, 0.067, 0, 0.12, 0.022, 0.08, solid(blue));
+  let rally, screen;
+  function television(playing, dt, play) {
+    standby.visible = !picture.visible;
+    if (!picture.visible) return;
+    if (spill) spill.color.setHex(playing ? blue : pink);
+    if (!playing) {
+      if (screen) screen.visible = false;
+      wallpaper ??= city(picture, 0, 2.49, 0.36, 3.664, 2.064, false);
+      wallpaper.visible = true;
+      return;
+    }
+    if (wallpaper) wallpaper.visible = false;
+    if (!screen) {
+      const texture = canvas(352, 198, (g, w, h) => {
+        g.fillStyle = "#161532";
+        g.fillRect(0, 0, w, h);
+        for (const x of [39, 310]) {
+          g.fillStyle = "#80efd6";
+          g.fillRect(x, 22, 3, 154);
+        }
+        g.setTransform(0.6, 0, 0, 0.6, 50, 0);
+        // Keep controller feedback local to the visitor's own game.
+        rally = createRally(g, (cue) => play(cue, 0.52, 0, 1, false));
+      });
+      texture.generateMipmaps = false;
+      texture.minFilter = T.LinearFilter;
+      screen = panel(picture, 0, 2.49, 0.368, 3.664, 2.064, texture);
+      screen.visible = false;
+    }
+    if (!screen.visible) {
+      rally.reset();
+      screen.visible = true;
+    }
+    if (!rally.running) rally.start();
+    rally.tick(dt);
+    screen.material.map.needsUpdate = true;
+  }
+  lightstand(lounge, tvLight, -2.43, 0, 0.58, 2.18);
 
-  const dining = group(world, -5.98, 0, 1.42);
-  shadow(dining, 0, 0.014, 0, 3.3, 3.4);
-  cyl(dining, 0, 0.968, 0, 0.91, 0.105, 0xe2a36d);
-  cyl(dining, 0, 0.48, 0, 0.12, 0.958, oak, 0.278);
-  for (let j = 0; j < 4; j++) {
-    let ch = group(dining);
-    ch.rotation.y = (j * pi) / 2 + 0.58;
-    legs(ch, 0, 0.5, 1.209, 0.327, 0.312, oak);
-    box(ch, 0, 0.53, 1.21, 0.578, 0.15, 0.594, 0x42798c, 0.062);
-    box(ch, 0, 0.827, 1.465, 0.568, 0.646, 0.102, 0x4e90a3, 0.05);
-    cyl(ch, 0, 1.046, 0.557, 0.219, 0.03, white);
-    cyl(ch, 0.253, 1.118, 0.356, 0.068, 0.2, 0xb98fe6);
-  }
-  plant(dining, 0, 1.027, 0, 0.49);
-  await yieldForInput();
-  const gym = group(world, -4.63, 0, 5.27);
-  box(gym, 0, 0.027, 0, 3.51, 0.053, 1.787, 0x1e203a, 0.023);
+  const steam = group(world, 7.58, 1.81, -5.88);
+  const gym = group(world, 1.18, 0, 4.94);
+  gym.rotation.y = -pi / 2;
+  box(gym, -0.42, 0.027, 0, 3.11, 0.053, 1.787, 0x1e203a, 0.023);
   box(gym, -0.42, 0.182, 0, 2.59, 0.243, 1.079, 0x666680, 0.102);
   box(gym, -0.411, 0.306, 0, 2.233, 0.06, 0.938, dark);
   for (let j of [-1, 1]) {
     box(gym, -1.264, 0.97, j * 0.481, 0.076, 1.539, 0.088, dark).rotation.z = 0.155;
     box(gym, -1.193, 1.318, j * 0.46, 0.526, 0.093, 0.097, navy, 0.039);
-    strip(rim, -5.05, 0.285, 5.27 + j * 0.522, 2.22, 0.022, 0.02, blue);
+    const edge = group(rim);
+    edge.position.copy(gym.position);
+    edge.rotation.y = gym.rotation.y;
+    strip(edge, -0.42, 0.285, j * 0.522, 2.22, 0.022, 0.02, blue);
   }
-  box(gym, -1.37, 1.68, 0, 0.251, 0.421, 1.19, dark, 0.12).rotation.z = 0.33;
-  box(gym, -1.229, 1.716, 0, 0.04, 0.233, 0.65, solid(blue)).rotation.z = 0.33;
-  for (let j = 0; j < 3; j++) {
-    let o = group(gym, 1.298, 0.253, j * 0.512 - 0.5);
-    cyl(o, 0, 0, 0, 0.049, 0.632, white).rotation.z = pi / 2;
-    for (let q of [-1, 1])
-      cyl(o, q * 0.236, 0, 0, 0.189, 0.14, navy, 0.189, 8).rotation.z = pi / 2;
+  // The belt travels toward +X, opposite the runner. Scroll a single texture.
+  const tread = canvas(256, 96, (g, w, h) => {
+    g.fillStyle = "#181a2c";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#3b3e51";
+    for (let x = 0; x < w; x += 16) g.fillRect(x, 0, 2, h);
+    for (const y of [4, h - 9]) {
+      g.fillStyle = "#75f0da";
+      for (let x = 0; x < w; x += 64) g.fillRect(x, y, 19, 5);
+    }
+  });
+  tread.wrapS = T.RepeatWrapping;
+  panel(gym, -0.411, 0.339, 0, 2.218, 0.928, tread).rotation.x = -pi / 2;
+  const consolePod = group(gym, -1.37, 1.68, 0);
+  consolePod.rotation.z = 0.39;
+  box(consolePod, 0, 0, 0, 0.22, 0.55, 1.27, dark, 0.09);
+  const display = canvas(256, 80, () => {});
+  panel(consolePod, 0.113, 0.073, 0, 1.04, 0.325, display).rotation.y = pi / 2;
+  for (const [z, color] of [
+    [0.4, 0x73ffe1],
+    [0.22, 0x73ffe1],
+    [0, 0xff526e],
+    [-0.22, 0xd8d6ed],
+    [-0.4, 0xd8d6ed],
+  ]) {
+    cyl(
+      consolePod,
+      0.12,
+      -0.162,
+      z,
+      z === 0 ? 0.066 : 0.048,
+      0.045,
+      solid(color),
+    ).rotation.z = pi / 2;
   }
+  let lastSecond;
+  function treadmill(running, time) {
+    const seconds = running ? Math.floor(time) : -1;
+    if (running) tread.offset.x = -((time * 2.5) / 2.218) % 1;
+    if (lastSecond === seconds) return;
+    lastSecond = seconds;
+    const g = display.image.getContext("2d");
+    g.fillStyle = "#091730";
+    g.fillRect(0, 0, 256, 80);
+    g.fillStyle = "#80efd6";
+    g.font = "bold 18px monospace";
+    g.fillText("KM/H", 10, 21);
+    g.fillText("TIME", 140, 21);
+    g.font = "bold 36px monospace";
+    g.fillText(running ? "9.0" : "0.0", 10, 62);
+    g.fillText(
+      running
+        ? String(Math.floor(seconds / 60) % 100).padStart(2, "0") +
+            ":" +
+            String(seconds % 60).padStart(2, "0")
+        : "00:00",
+      135,
+      62,
+    );
+    display.needsUpdate = true;
+  }
+  treadmill(false, 0);
   shadow(chair, 0, 0.014, 0, 2.56, 2.19);
-  shadow(lounge, -1.56, 0.016, 8.13, 2.88, 2.96);
   shadow(lounge, 0, 0.096, 3.08, 2.87, 2.44);
   shadow(lounge, 0, 0.013, 0.58, 7, 2);
-  plant(room, -1.46, 0, -6.21, 1.19);
-  plant(room, -9.4, 0, 5.86, 1.45);
+  plant(room, 5.12, 0, -6.21, 1.19);
   plant(room, 9.1, 0, 5.98, 1.76);
 
   const duvet = group(world, -4.19, 0, -4.71);
@@ -826,24 +921,18 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   const portrait = lamp(world, 1.56, 3.51, 2.36, 0xffcdaf, 5.1, 6);
   const brewLight = group(world),
     washLight = group(world),
-    bathDoor = group(bath),
-    steam = group(world, -9.12, 1.81, 0.64);
+    bathDoor = group(bath);
   circuits.push(brewLight, washLight);
-  kitchen.rotation.y = pi / 2;
-  box(kitchen, 0, 0.63, 0, 5.81, 1.257, 1.366, 0x153950, 0.068);
-  box(kitchen, 0, 1.279, 0, 5.91, 0.14, 1.46, 0xf7cdac, 0.058);
-  for (let i = -2; i <= 2; i++) {
+  box(kitchen, 0, 0.63, 0, 3.46, 1.257, 1.366, 0x153950, 0.068);
+  box(kitchen, 0, 1.279, 0, 3.57, 0.14, 1.46, 0xf7cdac, 0.058);
+  for (let i = -1; i <= 1; i++) {
     box(kitchen, i * 1.137, 0.668, 0.695, 1.08, 1.093, 0.055, 0x36677a, 0.024);
     box(kitchen, i * 1.137, 1.03, 0.738, 0.394, 0.046, 0.061, amber, 0.019);
     box(kitchen, i * 1.137, 3.57, -0.484, 1.12, 1.115, 0.618, oak, 0.053);
   }
-  box(kitchen, 0, 2.2, -0.73, 5.75, 1.61, 0.095, 0x98a8ab);
-  strip(brewLight, -9.77, 2.956, 0.9, 0.047, 0.056, 5.53, amber);
-  box(kitchen, -1.56, 1.358, 0, 1.55, 0.059, 0.996, navy, 0.03);
-  for (let j of [-1, 1])
-    ring(kitchen, -1.56 + 0.365 * j, 1.405, 0, 0.231, 0.017, 0x9691b5).rotation.x =
-      pi / 2;
-  const espresso = group(kitchen, 0.26, 1.354, 0.158);
+  box(kitchen, 0, 2.2, -0.73, 3.41, 1.61, 0.095, 0x98a8ab);
+  strip(brewLight, 8.22, 2.956, -6.53, 3.26, 0.056, 0.047, amber);
+  const espresso = group(kitchen, -0.64, 1.354, 0.158);
   box(espresso, 0, 0.461, -0.199, 1.022, 0.949, 0.494, 0xde7653, 0.095);
   box(espresso, 0, 0.81, 0.079, 1.03, 0.334, 0.748, 0xf5966c, 0.081);
   box(espresso, 0, 0.072, 0.153, 1.03, 0.135, 0.686, dark, 0.045);
@@ -879,10 +968,10 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
         depthWrite: false,
       }),
     );
-  plant(kitchen, 2.26, 1.36, -0.04, 0.654);
+  plant(kitchen, 1.42, 1.36, -0.04, 0.654);
   for (let i = 0; i < 2; i++) {
-    cyl(kitchen, 1.38 + 0.375 * i, 1.611, 0.14, 0.147, 0.52, i ? 0x519393 : cream);
-    cyl(kitchen, 1.38 + 0.375 * i, 1.896, 0.14, 0.154, 0.063, oak);
+    cyl(kitchen, 0.39 + 0.375 * i, 1.611, 0.14, 0.147, 0.52, i ? 0x519393 : cream);
+    cyl(kitchen, 0.39 + 0.375 * i, 1.896, 0.14, 0.154, 0.063, oak);
   }
   box(bath, 0, 0.027, 0, 4.21, 0.058, 4.03, 0x557e91);
   for (let i = 0; i < 7; i++)
@@ -978,7 +1067,24 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   box(bath, 2.01, 1.86, 1.502, 0.063, 3.72, 0.96, frosted);
 
   await yieldForInput();
-  const atlas = group(world, 5.49, 0, 4.52),
+  // The rear chair has a clear approach from the coffee machine.
+  const dining = group(world, 7.25, 0, -1.14);
+  const diningSeat = V(0, 0, -1.36);
+  shadow(dining, 0, 0.018, 0, 3.8, 3.8);
+  cyl(dining, 0, 0.97, 0, 0.77, 0.094, 0xd79769);
+  cyl(dining, 0, 0.46, 0, 0.096, 0.92, oak, 0.243);
+  for (let i = 0; i < 4; i++) {
+    const chair = group(dining);
+    chair.rotation.y = (i * pi) / 2;
+    const z = i === 2 ? -diningSeat.z : 1.09;
+    legs(chair, 0, 0.52, z, 0.484, 0.42, oak);
+    box(chair, 0, 0.525, z, 0.711, 0.13, 0.65, 0x42798c, 0.055);
+    box(chair, 0, 0.809, z + 0.32, 0.69, 0.645, 0.096, 0x4e90a3, 0.045);
+    cyl(chair, 0, 1.026, 0.56, 0.152, 0.016, 0x734134);
+  }
+  plant(dining, 0, 1.02, 0, 0.34);
+  dining.localToWorld(diningSeat);
+  const atlas = group(world, 5.58, 0, 4.82),
     earth = group(atlas, 0, 1.74, 0);
   shadow(atlas, 0, 0.018, 0, 4.6, 3.6);
   cyl(atlas, 0, 0.132, 0, 1.22, 0.264, navy, 1.34, 48);
@@ -1024,7 +1130,8 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   }
   earth.rotation.y = -2.12;
 
-  const { puck, throwBall, bounce, speed, recall } = basketball({
+  const stand = makeHoop({ world, group, box, ring, tube, solid, shadow });
+  const { puck, hoops, throwBall, bounce, speed, recall } = basketball({
     world,
     V,
     group,
@@ -1033,10 +1140,13 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
     shadow,
     dark,
     room,
+    stand,
+    dining,
     bedroom,
     kitchen,
+    cup,
+    deskCup,
     gym,
-    dining,
     lounge,
     bath,
     bathDoor,
@@ -1129,25 +1239,29 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   }
   await yieldForInput();
   bake(room);
+  bake(dining);
+  bake(stand);
   bake(bedroom);
   bake(bath, [bathDoor]);
   bake(kitchen, [espresso]);
-  bake(espresso);
+  bake(espresso, [cup]);
   await yieldForInput();
-  bake(gym);
-  bake(dining);
+  bake(gym, [consolePod]);
+  bake(consolePod);
   bake(lounge, [tv]);
+  bake(pad);
   bake(desk, [desktop, chair]);
   await yieldForInput();
   bake(chair);
-  bake(desktop, [lid, ...bots.map((o) => o.b)]);
+  bake(desktop, [deskCup, lid, ...bots.map((o) => o.b)]);
   bake(lid);
-  bots.forEach(({ b }) => bake(b));
+  bots.forEach(({ b, eyes, hands }) => bake(b, [...eyes, ...hands]));
   await yieldForInput();
   bake(guest.body, [guest.head]);
   bake(guest.head);
   bake(deskLight, [rail]);
   bake(tvLight);
+  bake(picture);
   bake(bedLight);
   bake(rim);
   bake(puck);
@@ -1195,20 +1309,30 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
     latch,
     slider,
     steam,
+    cup,
+    deskCup,
     earth,
     pulses,
-    dining,
     kitchen,
     atlas,
     bedroom,
     desk,
     lounge,
     tv,
+    picture,
+    pad,
+    television,
+    treadmill,
+    consolePod,
     espresso,
     bath,
     bathDoor,
     gym,
     puck,
+    stand,
+    dining,
+    diningSeat,
+    hoops,
     throwBall,
     bounce,
     speed,

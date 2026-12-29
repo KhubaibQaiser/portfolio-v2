@@ -11,7 +11,6 @@ type Cue =
   | "run"
   | "key"
   | "brew"
-  | "drip"
   | "cup"
   | "water"
   | "sleep"
@@ -37,6 +36,23 @@ const pulses: Partial<Record<Cue, number>> = {
   win: 38,
 };
 
+// Start times and durations, in seconds, inside a single opt-in mono MP3.
+// The encoder adds 1,105 samples at 24 kHz before the first transient.
+const clips: Partial<Record<Cue, [number[], number, number]>> = {
+  step: [[0, 0.39, 0.78], 0.36, 0.54],
+  run: [[1.17, 0.39], 0.28, 0.46],
+  key: [[1.48, 1.66, 1.84, 2.02, 2.2, 2.405], 0.15, 0.18],
+  switch: [[2.61], 0.16, 0.38],
+  tap: [[1.66, 2.02], 0.12, 0.14],
+  cup: [[2.8], 0.3, 0.31],
+  bounce: [[3.13], 0.37, 0.8],
+  tile: [[3.53], 0.36, 0.56],
+  paddle: [[3.92], 0.3, 0.65],
+  serve: [[4.25], 0.4, 0.38],
+  brew: [[4.68], 4.84, 0.57],
+};
+const encoderDelay = 1105 / 24000;
+
 // One context per studio visit, created only in a gesture after opting in.
 // No audio timers. The room and game clocks decide when to emit each cue.
 function createFeedback() {
@@ -46,11 +62,40 @@ function createFeedback() {
   let sound = false,
     vibration = false,
     lastPulse = -Infinity;
+  let bank: AudioBuffer | undefined, pour: AudioBufferSourceNode | undefined;
+  let loading = false,
+    pourOrigin = 0,
+    pourSpeed = 1;
+  const index: Partial<Record<Cue, number>> = {};
+  function load(context: AudioContext) {
+    if (bank || loading) return;
+    loading = true;
+    void fetch(new URL("./assets/studio-foley.mp3", import.meta.url))
+      .then((response) => {
+        if (!response.ok) throw new Error("Sound unavailable");
+        return response.arrayBuffer();
+      })
+      .then((data) => context.decodeAudioData(data))
+      .then((decoded) => {
+        bank = decoded;
+      })
+      .catch(() => {
+        /* The room stays usable when offline. */
+      })
+      .finally(() => {
+        loading = false;
+      });
+  }
+  function stopPour() {
+    pour?.stop();
+    pour = undefined;
+  }
   function unlock() {
     if (!sound || document.hidden) return;
     try {
       if (!ctx || ctx.state === "closed") {
         ctx = new AudioContext();
+        load(ctx);
         master = ctx.createGain();
         master.gain.value = 0.42;
         master.connect(ctx.destination);
@@ -65,13 +110,14 @@ function createFeedback() {
     }
   }
   function dispose() {
+    stopPour();
     if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
     ctx = noise = master = undefined;
   }
-  function play(cue: Cue, strength = 1) {
+  function play(cue: Cue, strength = 1, elapsed = 0, speed = 1, vibrate = true) {
     if (document.hidden) return;
     const ms = pulses[cue];
-    if (ms && vibration && performance.now() - lastPulse >= 65) {
+    if (vibrate && ms && vibration && performance.now() - lastPulse >= 65) {
       lastPulse = performance.now();
       try {
         navigator.vibrate(ms);
@@ -80,7 +126,46 @@ function createFeedback() {
       }
     }
     if (!sound || !ctx || !master || !noise || ctx.state !== "running") return;
-    synth(ctx, master, noise, cue, strength);
+    const clip = clips[cue];
+    if (clip && bank) {
+      const [variants, length, volume] = clip;
+      if (cue === "brew") {
+        if (elapsed >= length) {
+          stopPour();
+          return;
+        }
+        if (
+          pour &&
+          pourSpeed === speed &&
+          Math.abs((ctx.currentTime - pourOrigin) * speed - elapsed) < 0.25
+        )
+          return;
+        stopPour();
+      }
+      const i = ((index[cue] ?? -1) + 1) % variants.length;
+      index[cue] = i;
+      const player = ctx.createBufferSource(),
+        level = ctx.createGain();
+      player.buffer = bank;
+      player.playbackRate.value = cue === "brew" ? speed : 0.96 + Math.random() * 0.08;
+      level.gain.value = volume * strength;
+      player.connect(level).connect(master);
+      const duration = length - elapsed;
+      const end = ctx.currentTime + duration / player.playbackRate.value;
+      level.gain.setValueAtTime(
+        volume * strength,
+        Math.max(ctx.currentTime, end - 0.014),
+      );
+      level.gain.linearRampToValueAtTime(0, end);
+      player.start(0, encoderDelay + variants[i]! + elapsed, duration);
+      if (cue === "brew") {
+        pour = player;
+        pourOrigin = ctx.currentTime - elapsed / speed;
+        pourSpeed = speed;
+      }
+      return;
+    }
+    if (cue !== "brew") synth(ctx, master, noise, cue, strength);
   }
   function configure(audio: boolean, haptic: boolean) {
     sound = audio;
@@ -92,7 +177,7 @@ function createFeedback() {
     if (document.hidden) void ctx.suspend().catch(() => {});
     else unlock();
   }
-  return { unlock, play, configure, dispose, visibility };
+  return { unlock, play, stopPour, configure, dispose, visibility };
 }
 
 function synth(
@@ -138,7 +223,7 @@ function synth(
   }
   switch (cue) {
     case "tap":
-      return tone(720, 380, 0.052, 0.085);
+      return texture(1650, 0.04, 0.095);
     case "switch":
       texture(3600, 0.058, 0.34);
       return tone(530, 210, 0.065, 0.12);
@@ -154,20 +239,11 @@ function synth(
       );
     case "step":
     case "run":
-      texture(cue === "run" ? 860 : 540, 0.125, 0.35);
-      return tone(152 * variation, 63, 0.135, 0.16);
+      return texture(450, 0.13, 0.2);
     case "key":
-      texture(2850, 0.045, 0.19);
-      return tone(490 * variation, 295, 0.048, 0.068, "triangle");
-    case "brew":
-      texture(3200, 0.92, 0.17, 0.17);
-      return tone(92, 130, 0.72, 0.09, "triangle");
-    case "drip":
-      texture(1440, 0.25, 0.11, 0.04);
-      return tone(420 * variation, 890, 0.09, 0.053);
+      return texture(2250, 0.045, 0.08);
     case "cup":
-      texture(2900, 0.06, 0.2);
-      return tone(1730, 1710, 0.24, 0.063);
+      return texture(3400, 0.07, 0.12);
     case "water":
       return texture(2150, 0.83, 0.21, 0.145);
     case "sleep":

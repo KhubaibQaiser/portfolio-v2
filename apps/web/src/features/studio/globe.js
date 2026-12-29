@@ -1,11 +1,12 @@
 import * as T from "three";
 import { geo, paintEarth } from "./earth";
+import { preferLite } from "./quality";
 import { disposeScene } from "./dispose";
 
 export function globe(frame, locations, failed) {
   const $ = (id) => frame.querySelector("#" + id),
     pane = $("globePane"),
-    lite = innerWidth < 820,
+    lite = preferLite(navigator),
     pi = Math.PI,
     V = () => new T.Vector3(),
     reduced = matchMedia("(prefers-reduced-motion: reduce)");
