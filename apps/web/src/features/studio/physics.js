@@ -1,4 +1,17 @@
 import * as T from "three";
+import { rim } from "./hoop";
+
+const gravity = 14,
+  step = 1 / 120,
+  flight = 1.25;
+export const arcHeight = (gravity * flight ** 2) / 2;
+// Aim for the point where the ball should cross the rim on its way down.
+// Match the semi-implicit gravity step used by the collision loop.
+export function shotVelocity(start, end) {
+  const v = end.clone().sub(start).divideScalar(flight);
+  v.y += (gravity * (flight + step)) / 2;
+  return v;
+}
 export function basketball({
   world,
   V,
@@ -8,10 +21,13 @@ export function basketball({
   shadow,
   dark,
   room,
+  stand,
+  dining,
   bedroom,
   kitchen,
+  cup,
+  deskCup,
   gym,
-  dining,
   lounge,
   bath,
   bathDoor,
@@ -28,7 +44,8 @@ export function basketball({
   invalidate,
 }) {
   const pi = Math.PI;
-  const puck = group(world, -0.33, 0.36, 4.23),
+  const home = V(-2.32, 0.36, 4.83),
+    puck = group(world, home.x, home.y, home.z),
     speed = V(),
     drop = group(world);
   ball(puck, 0, 0, 0, 0.357, 0.357, 0.357, 0xfb7244);
@@ -68,6 +85,7 @@ export function basketball({
           if (half.length() > 0.16) {
             const shape = {
               o,
+              cup: o.parent === cup || o.parent === deskCup ? o.parent : null,
               half,
               pos: V(),
               q: new T.Quaternion(),
@@ -86,7 +104,7 @@ export function basketball({
     }
     walk(root);
   }
-  for (let o of [room, bedroom, kitchen, gym, dining, lounge]) collect(o);
+  for (let o of [room, bedroom, kitchen, gym, lounge, stand, dining]) collect(o);
   collect(bath, [bathDoor]);
   for (const [x, z, half] of [
     [-7.27, -3.2, V(1.01, 1.87, 0.046)],
@@ -107,11 +125,12 @@ export function basketball({
   collect(chair, [], true);
   collect(desktop, [...bots.map((v) => v.b), lid], true);
   collect(atlas, [earth]);
+  const globeRadius = earth.getWorldScale(V()).x * 1.17;
   solids.push({
     kind: "SphereGeometry",
-    pos: V(5.49, 1.74, 4.52),
-    half: V(1.17, 1.17, 1.17),
-    margin: 1.55,
+    pos: earth.getWorldPosition(V()),
+    half: V().setScalar(globeRadius),
+    margin: globeRadius + radius,
   });
   const dynamicBase = mobileShapes.map((s) => {
     let root = s.o;
@@ -133,14 +152,18 @@ export function basketball({
       s.inv.copy(s.q).invert();
     });
   }
-  let accumulator = 0;
+  const hoops = { points: 0 };
+  let accumulator = 0,
+    armed = false;
   function recall() {
-    puck.position.set(-0.33, 0.36, 4.23);
+    armed = false;
+    puck.position.copy(home);
     speed.setScalar(0);
-    drop.position.set(-0.33, 0.019, 4.23);
+    drop.position.set(home.x, 0.019, home.z);
     invalidate();
   }
   function throwBall(dx = 3.45, dz = -5.7, up = 6.4) {
+    armed = true;
     speed.set(dx, up, dz);
     invalidate();
   }
@@ -163,6 +186,7 @@ export function basketball({
     }
   }
   function collide(s, p) {
+    if (s.cup && !s.cup.visible) return;
     if (s.door) s.pos.x = -9.31 + slider.position.x;
     let { half: h, kind: k } = s;
     if (s.pos.distanceToSquared(p) > s.margin * s.margin) return;
@@ -195,6 +219,24 @@ export function basketball({
     if (length >= radius || length < 0.000001) return;
     impulse(p, radius - length, nrm.multiplyScalar(1 / length).applyQuaternion(s.q));
   }
+  // A hollow rim needs a ring collider. The net is flexible, so it never
+  // blocks the ball. Only one downward crossing can score per launch.
+  function checkRim(p, previousY) {
+    const reach = radius + rim.thickness;
+    if (Math.abs(p.y - rim.y) > reach) return;
+    const x = p.x - rim.x,
+      z = p.z - rim.z;
+    const distance = Math.hypot(x, z);
+    if (armed && previousY > rim.y && p.y <= rim.y && distance <= rim.radius - reach) {
+      hoops.points++;
+      armed = false;
+    }
+    if (distance === 0 || Math.abs(distance - rim.radius) >= reach) return;
+    const scale = 1 - rim.radius / distance;
+    nrm.set(x * scale, p.y - rim.y, z * scale);
+    const length = nrm.length();
+    if (length > 0) impulse(p, reach - length, nrm.normalize(), 0.52);
+  }
   function bounce(dt, chairMoving, glassTravel) {
     impact = 0;
     let p = puck.position;
@@ -205,15 +247,17 @@ export function basketball({
       p.distanceToSquared(me.body.position) < 2
     ) {
       syncBodies();
-      const h = 1 / 120;
+      const h = step;
       accumulator += Math.min(dt, 0.1);
       while (accumulator >= h) {
         accumulator -= h;
-        speed.y -= 14 * h;
+        const previousY = p.y;
+        speed.y -= gravity * h;
         p.addScaledVector(speed, h);
         if (Math.abs(p.x) < 10.49 && Math.abs(p.z) < 7.2 && p.y >= 0 && p.y < radius)
           impulse(p, radius - p.y, nrm.set(0, 1, 0));
         for (const s of solids) collide(s, p);
+        checkRim(p, previousY);
         for (let guestObj of [me, guest])
           if (guestObj.body.visible && guestObj.body.rotation.x === 0) {
             let a = guestObj.body.position;
@@ -238,5 +282,5 @@ export function basketball({
     return impact;
   }
 
-  return { puck, speed, recall, throwBall, bounce };
+  return { puck, hoops, speed, recall, throwBall, bounce };
 }

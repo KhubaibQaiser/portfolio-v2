@@ -18,13 +18,20 @@ import { capturePortfolioEvent } from "@/lib/analytics/capture-client";
 import { PortfolioEvents } from "@/lib/analytics/events";
 import poster from "./assets/room.webp";
 import compact from "./assets/compact.webp";
+import { preferLite } from "./quality";
 import { locationsFor } from "./data";
 import { AskButton, FeedbackControls, useStudio } from "./studio";
 
 type Quality = "auto" | "lite" | "standard" | "off";
 type Mode = "loading" | "ready" | "basic" | "invite";
-function preferLite() {
-  return innerWidth <= 820 || navigator.hardwareConcurrency <= 4;
+function preferredQuality() {
+  try {
+    const choice = localStorage.getItem("studio.quality");
+    if (choice === "lite" || choice === "standard") return choice;
+  } catch {
+    /* Storage is optional. */
+  }
+  return preferLite(navigator) ? "lite" : "standard";
 }
 
 export function Room() {
@@ -38,6 +45,38 @@ export function Room() {
   const [mode, setMode] = useState<Mode>("loading");
   const [quality, setQuality] = useState<Quality>("auto");
   const [lite, setLite] = useState(false);
+  const rate = useRef(1);
+  const [speed, setSpeed] = useState(1);
+  const hold = useRef<number | undefined>(undefined);
+  const popover = useRef<HTMLDivElement>(null);
+  const held = useRef(false);
+  function showRates() {
+    if (popover.current?.showPopover) {
+      if (!popover.current.matches(":popover-open")) popover.current.showPopover();
+      popover.current
+        .querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+        ?.focus();
+    } else tools.current?.showModal();
+  }
+  const rates = (
+    <div role="group" aria-label="Simulation speed" className="speed-choices">
+      <span>Speed</span>
+      {[1, 1.25, 1.5].map((n) => (
+        <button
+          key={n}
+          aria-pressed={speed === n}
+          onClick={() => {
+            rate.current = n;
+            setSpeed(n);
+            popover.current?.hidePopover?.();
+          }}
+        >
+          {n}×
+        </button>
+      ))}
+    </div>
+  );
+  useEffect(() => () => window.clearTimeout(hold.current), []);
   const [paused, setPaused] = useState(false);
   const [focused, setFocused] = useState(false);
   function change(next: Quality) {
@@ -80,7 +119,7 @@ export function Room() {
         setMode("invite");
         return;
       }
-      const light = quality === "lite" || (quality === "auto" && preferLite());
+      const light = (quality === "auto" ? preferredQuality() : quality) === "lite";
       try {
         // Probe on the real canvas, so Three reuses the context. On a software
         // renderer keep the poster interactive until the visitor opts in.
@@ -102,6 +141,8 @@ export function Room() {
         dispose = await mount(el, {
           signal: controller.signal,
           play: engine.play,
+          rate,
+          stopPour: engine.stopPour,
           lite: light,
           failed,
           open,
@@ -209,6 +250,7 @@ export function Room() {
               aria-label="Drag to orbit, pinch to zoom or use Room controls"
             />
             <div id="pins" className="sim" />
+            <div id="desk-session" hidden className="sim" />
           </div>
           <div className="tray sim">
             <div id="context" className="row" />
@@ -228,10 +270,7 @@ export function Room() {
                   : ""}
             </span>
             {mode === "invite" && (
-              <button
-                className="primary"
-                onClick={() => change(preferLite() ? "lite" : "standard")}
-              >
+              <button className="primary" onClick={() => change(preferredQuality())}>
                 Explore in 3D
               </button>
             )}
@@ -242,9 +281,52 @@ export function Room() {
         <AskButton />
         <div className="row sim">
           <FeedbackControls compact />
-          <button id="motion" aria-label={paused ? "Resume room" : "Pause room"}>
+          <button
+            id="motion"
+            aria-label={paused ? "Resume room" : "Pause room"}
+            title={"Hold to change speed · " + speed + "×"}
+            aria-description={
+              "Current speed " + speed + "×. Hold or press the up arrow to change speed."
+            }
+            onPointerDown={(e) => {
+              if (!e.isPrimary || e.button !== 0) return;
+              held.current = false;
+              window.clearTimeout(hold.current);
+              hold.current = window.setTimeout(() => {
+                held.current = true;
+                showRates();
+              }, 480);
+            }}
+            onPointerUp={() => window.clearTimeout(hold.current)}
+            onPointerCancel={() => window.clearTimeout(hold.current)}
+            onPointerLeave={() => window.clearTimeout(hold.current)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              window.clearTimeout(hold.current);
+              showRates();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowUp") {
+                event.preventDefault();
+                showRates();
+              }
+            }}
+            onClickCapture={(e) => {
+              if (held.current && e.detail > 0) {
+                e.preventDefault();
+                e.stopPropagation();
+                // The initiating pointer release can dismiss an auto popover.
+                requestAnimationFrame(showRates);
+              }
+              held.current = false;
+            }}
+          >
+            {speed !== 1 && <small className="rate-label">{speed}×</small>}
             {paused ? <Play size={17} /> : <Pause size={17} />}
           </button>
+          <div ref={popover} className="speed-pop" popover="auto">
+            {rates}
+          </div>
           <button
             onClick={() => tools.current?.showModal()}
             aria-haspopup="dialog"
@@ -282,6 +364,7 @@ export function Room() {
         <small>
           <span id="simtime" /> · <span id="activity" />
         </small>
+        {rates}
         <div className="row fx-settings">
           <FeedbackControls />
         </div>
@@ -321,7 +404,18 @@ export function Room() {
             +
           </button>
           <button id="hints">Hotspots</button>
-          <button aria-pressed={lite} onClick={() => change(lite ? "standard" : "lite")}>
+          <button
+            aria-pressed={lite}
+            onClick={() => {
+              const next = lite ? "standard" : "lite";
+              try {
+                localStorage.setItem("studio.quality", next);
+              } catch {
+                /* Still apply this visit. */
+              }
+              change(next);
+            }}
+          >
             Lite mode
           </button>
           <button onClick={() => change("off")}>Exit 3D</button>

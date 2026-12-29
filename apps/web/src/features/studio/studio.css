@@ -148,6 +148,29 @@ html:has(.studio) {
     min-height: 205px;
     overflow: hidden;
   }
+  #desk-session {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    width: max-content;
+    max-width: calc(100% - 14px);
+    padding: 7px 13px;
+    background: #151528ed;
+    border: 1px solid #80efd635;
+    border-radius: 14px;
+    color: var(--paper);
+    font-size: clamp(12px, 1vw, 14px);
+    text-align: center;
+    line-height: 1.35;
+  }
+  #desk-session b {
+    display: block;
+    color: var(--mint);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
   .overview {
     position: absolute;
     top: 50%;
@@ -161,16 +184,16 @@ html:has(.studio) {
     top: 40%;
   }
   .overview .tv {
-    left: 86%;
-    top: 28%;
+    left: 16%;
+    top: 38%;
   }
   .overview .desk {
     left: 65%;
-    top: 21%;
+    top: 29%;
   }
   .overview .globe {
-    left: 65%;
-    top: 57%;
+    left: 61.5%;
+    top: 66%;
   }
   #gl,
   #poster {
@@ -201,6 +224,18 @@ html:has(.studio) {
 
   .tray:has(#context:empty) {
     display: none;
+  }
+  .shot-info {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+  }
+  @media (max-width: 620px) {
+    .shot-info {
+      flex-basis: 100%;
+    }
   }
   #context button {
     min-height: 44px;

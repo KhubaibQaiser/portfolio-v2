@@ -1,18 +1,14 @@
-export function playGame(root, play) {
-  const $ = (id) => root.querySelector("#" + id);
-  let c = $("board"),
-    g = c.getContext("2d"),
-    x,
+// Both the interactive game and Mini Khubaib's TV use the same simulation.
+// The caller owns the clock, so the TV never starts a second frame loop.
+export function createRally(g, play, onServe, onScore) {
+  let x,
     y,
     vx,
     vy,
     px = 210,
     tiles,
     lives,
-    run = false,
-    raf = 0,
-    last = 0,
-    keys = {};
+    run = false;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const colors = ["#ff94bf", "#aca0ff", "#5ffce4"];
   const sparks = [];
@@ -43,7 +39,7 @@ export function playGame(root, play) {
     vx = 141;
     vy = -213;
     run = false;
-    $("start").textContent = lives && tiles.includes(true) ? "Serve" : "Replay";
+    onServe?.(lives && tiles.includes(true) ? "Serve" : "Replay");
     draw();
   }
   function tally() {
@@ -80,13 +76,14 @@ export function playGame(root, play) {
     g.beginPath();
     g.arc(x, y, 7, 0, Math.PI * 2);
     g.fill();
+    if (!onScore) return;
     const score =
       tally() === 15
         ? "You cleared it!"
         : !lives
           ? "Game over · " + tally() + "/15"
           : tally() + "/15 · " + lives + (lives === 1 ? " life" : " lives");
-    if ($("score").textContent !== score) $("score").textContent = score;
+    onScore(score);
   }
   function move(v) {
     px = Math.min(371, Math.max(49, v));
@@ -95,10 +92,8 @@ export function playGame(root, play) {
       draw();
     }
   }
-  function tick(t) {
+  function tick(dt, direction) {
     if (!run) return;
-    let dt = Math.min(0.045, (t - last) / 1000);
-    last = t;
     for (let i = sparks.length - 1; i >= 0; i--) {
       const spark = sparks[i];
       spark.life -= dt;
@@ -108,7 +103,11 @@ export function playGame(root, play) {
         spark.y += spark.dy * dt;
       }
     }
-    move(px + ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * dt * 383);
+    if (direction === undefined) {
+      // Follow the ball with a slight bias so returns vary across the board.
+      const target = x + Math.sin(tally() * 2.7 + 0.7) * 29;
+      move(px + Math.max(-dt * 365, Math.min(dt * 365, target - px)));
+    } else move(px + direction * dt * 383);
     for (let k = 0; k < 5; k++) {
       let ox = x,
         oy = y;
@@ -154,11 +153,53 @@ export function playGame(root, play) {
       }
     }
     draw();
-    raf = requestAnimationFrame(tick);
+  }
+  function start() {
+    if (!lives || !tiles.includes(true)) reset();
+    run = true;
+  }
+  function pause() {
+    run = false;
+    draw();
+  }
+  reset();
+  return {
+    move,
+    tick,
+    start,
+    pause,
+    reset,
+    get running() {
+      return run;
+    },
+  };
+}
+
+export function playGame(root, play) {
+  const $ = (id) => root.querySelector("#" + id);
+  const c = $("board");
+  const game = createRally(
+    c.getContext("2d"),
+    play,
+    (label) => {
+      $("start").textContent = label;
+    },
+    (score) => {
+      if ($("score").textContent !== score) $("score").textContent = score;
+    },
+  );
+  let raf = 0,
+    last = 0,
+    keys = {};
+  function tick(t) {
+    const dt = Math.min(0.045, (t - last) / 1000);
+    last = t;
+    game.tick(dt, Number(!!keys.ArrowRight) - Number(!!keys.ArrowLeft));
+    if (game.running) raf = requestAnimationFrame(tick);
   }
   function finger(e) {
     let r = c.getBoundingClientRect();
-    move(((e.clientX - r.left) * 420) / r.width);
+    game.move(((e.clientX - r.left) * 420) / r.width);
   }
   c.onpointerdown = (e) => {
     c.setPointerCapture(e.pointerId);
@@ -177,27 +218,24 @@ export function playGame(root, play) {
   document.addEventListener("keyup", key);
   function pause() {
     keys = {};
-    if (!run) return;
-    run = false;
+    if (!game.running) return;
+    game.pause();
     cancelAnimationFrame(raf);
     $("start").textContent = "Resume";
-    draw();
   }
   document.addEventListener("visibilitychange", pause);
   $("start").onclick = () => {
-    if (!lives || !tiles.includes(true)) reset();
-    if (run) {
+    if (game.running) {
       play("tap");
       pause();
       return;
     }
     play("serve");
-    run = true;
+    game.start();
     $("start").textContent = "Pause";
     last = performance.now();
     raf = requestAnimationFrame(tick);
   };
-  reset();
   return () => {
     cancelAnimationFrame(raf);
     document.removeEventListener("visibilitychange", pause);

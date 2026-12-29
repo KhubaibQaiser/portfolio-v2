@@ -18,6 +18,7 @@ export default function StudioChat({
   name: string;
   guide?: number;
 }) {
+  const pinned = useRef(true);
   const [speaking, setSpeaking] = useState<string | null>(null);
   const [input, setInput] = useState(""),
     [cooldown, setCooldown] = useState(0);
@@ -47,10 +48,12 @@ export default function StudioChat({
     return () => clearTimeout(timer);
   }, [cooldown]);
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+    if (log.current && messages.length && pinned.current)
+      log.current.scrollTop = log.current.scrollHeight;
   }, [messages, active]);
   function ask(text: string) {
     if (busy || cooldown || !text.trim()) return;
+    pinned.current = true;
     void sendMessage({ text: text.trim() });
     setInput("");
     capturePortfolioEvent(PortfolioEvents.chatMessageSent, {
@@ -59,61 +62,72 @@ export default function StudioChat({
   }
   return (
     <>
-      <p>Ask {name}’s AI assistant about projects, experience or working together.</p>
-      <div className="chatlog" role="log" ref={log}>
-        {messages.map((msg) => {
-          const text = msg.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-          return (
-            <div key={msg.id} className={"message " + msg.role}>
-              <AssistantMarkdown content={text} />
-              {msg.role === "assistant" &&
-                text &&
-                !busy &&
-                typeof window !== "undefined" &&
-                "speechSynthesis" in window && (
-                  <button
-                    onClick={() => {
-                      speechSynthesis.cancel();
-                      if (speaking === msg.id) {
-                        setSpeaking(null);
-                        return;
-                      }
-                      setSpeaking(msg.id);
-                      const voice = new SpeechSynthesisUtterance(text);
-                      voice.onend = voice.onerror = () =>
-                        setSpeaking((id) => (id === msg.id ? null : id));
-                      voice.lang = "en-US";
-                      speechSynthesis.speak(voice);
-                    }}
-                  >
-                    {speaking === msg.id ? "Stop reading" : "Read aloud"}
-                  </button>
-                )}
-            </div>
-          );
-        })}
-        {busy && <small>Responding…</small>}
-      </div>
-      {error && (
-        <p role="alert">
-          {cooldown
-            ? "Please wait " + cooldown + " seconds before retrying."
-            : "The assistant could not respond. Try again or use Get in touch."}
-        </p>
-      )}
-      {!busy && (messages.length === 0 || guide !== undefined) && (
-        <div className="starters">
-          {agents.map(
-            ([agent, icon, q], i) =>
-              (guide === undefined || guide === i) && (
-                <button disabled={!!cooldown} onClick={() => ask(q)} key={agent}>
-                  <Image width={22} height={22} unoptimized src={icons[icon]!} alt="" />
-                  {q}
-                </button>
-              ),
-          )}
+      <div
+        className="chatlog"
+        ref={log}
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        }}
+      >
+        {messages.length === 0 && (
+          <p>Ask {name}’s AI assistant about projects, experience or working together.</p>
+        )}
+        <div role="log" aria-label="Conversation">
+          {messages.map((msg) => {
+            const text = msg.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+            return (
+              <div key={msg.id} className={"message " + msg.role}>
+                <AssistantMarkdown content={text} />
+                {msg.role === "assistant" &&
+                  text &&
+                  !busy &&
+                  typeof window !== "undefined" &&
+                  "speechSynthesis" in window && (
+                    <button
+                      onClick={() => {
+                        speechSynthesis.cancel();
+                        if (speaking === msg.id) {
+                          setSpeaking(null);
+                          return;
+                        }
+                        setSpeaking(msg.id);
+                        const voice = new SpeechSynthesisUtterance(text);
+                        voice.onend = voice.onerror = () =>
+                          setSpeaking((id) => (id === msg.id ? null : id));
+                        voice.lang = "en-US";
+                        speechSynthesis.speak(voice);
+                      }}
+                    >
+                      {speaking === msg.id ? "Stop reading" : "Read aloud"}
+                    </button>
+                  )}
+              </div>
+            );
+          })}
+          {busy && <small>Responding…</small>}
         </div>
-      )}
+        {error && (
+          <p role="alert">
+            {cooldown
+              ? "Please wait " + cooldown + " seconds before retrying."
+              : "The assistant could not respond. Try again or use Get in touch."}
+          </p>
+        )}
+        {!busy && (messages.length === 0 || guide !== undefined) && (
+          <div className="starters">
+            {agents.map(
+              ([agent, icon, q], i) =>
+                (guide === undefined || guide === i) && (
+                  <button disabled={!!cooldown} onClick={() => ask(q)} key={agent}>
+                    <Image width={22} height={22} unoptimized src={icons[icon]!} alt="" />
+                    {q}
+                  </button>
+                ),
+            )}
+          </div>
+        )}
+      </div>
       <form
         className="ask"
         onSubmit={(e) => {
