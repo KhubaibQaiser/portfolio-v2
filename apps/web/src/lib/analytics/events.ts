@@ -1,4 +1,6 @@
 export const PortfolioEvents = {
+  studioPanel: "portfolio_studio_panel",
+  studioRenderer: "portfolio_studio_renderer",
   primaryNavClick: "portfolio_primary_nav_click",
   commandPaletteOpened: "portfolio_command_palette_opened",
   commandPaletteAction: "portfolio_command_palette_action",

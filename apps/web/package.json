@@ -42,6 +42,7 @@
     "remark-gfm": "^4.0.1",
     "resend": "^6.17.1",
     "tailwind-merge": "^3.5.0",
+    "three": "0.180.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
