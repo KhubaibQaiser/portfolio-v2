@@ -137,6 +137,9 @@ describe("proposeProjectUpdate", () => {
     for (const changes of [
       { status: "published" },
       { sort_order: 0 },
+      { chapters: [] },
+      { videos: [] },
+      { highlight: "Result" },
       { is_featured: true },
       { show_in_resume: true },
       { slug: "other" },

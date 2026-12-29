@@ -4,7 +4,7 @@ import { agents } from "./data";
 import { likeness } from "./portrait";
 import { basketball } from "./physics";
 import { geo, paintEarth } from "./earth";
-export function createWorld(renderer, lite, locations, invalidate) {
+export async function createWorld(renderer, lite, locations, invalidate, yieldForInput) {
   const marks = agents.map(([, id]) => icons[id]);
   const pi = Math.PI,
     V = (x, y, z) => new T.Vector3(x, y, z);
@@ -92,14 +92,20 @@ export function createWorld(renderer, lite, locations, invalidate) {
     return mesh(p, (geos[key] ??= new T.CylinderGeometry(r, b, h, n)), x, y, z, c);
   }
   function ring(p, x, y, z, r, t, c) {
-    let o = mesh(p, new T.TorusGeometry(r, t, 8, 64), x, y, z, c);
+    let o = mesh(p, new T.TorusGeometry(r, t, lite ? 6 : 8, lite ? 36 : 64), x, y, z, c);
     return o;
   }
   function tube(p, points, r, c) {
     let path = new T.CatmullRomCurve3(points.map((v) => V(...v)));
     return mesh(
       p,
-      new T.TubeGeometry(path, Math.max(4, points.length * 5), r, 9, false),
+      new T.TubeGeometry(
+        path,
+        Math.max(4, points.length * (lite ? 3 : 5)),
+        r,
+        lite ? 6 : 9,
+        false,
+      ),
       0,
       0,
       0,
@@ -451,9 +457,11 @@ export function createWorld(renderer, lite, locations, invalidate) {
     }
     return { legs, body, arms, head, eyes, hoodie, details, sweater };
   }
+  await yieldForInput();
   const me = makePerson(-0.15, -0.15),
     guest = makePerson(1.45, 0.18, true);
   guest.body.visible = false;
+  await yieldForInput();
   const knit = canvas(512, 512, (ctx, w, h) => {
     ctx.fillStyle = "#dacbbe";
     ctx.fillRect(0, 0, w, h);
@@ -526,6 +534,7 @@ export function createWorld(renderer, lite, locations, invalidate) {
     return b;
   }
 
+  await yieldForInput();
   const room = group(world),
     bedroom = group(world, 0.93, 0, -2.36),
     kitchen = group(world, -9.55, 0, 0.9),
@@ -610,6 +619,7 @@ export function createWorld(renderer, lite, locations, invalidate) {
 
   shadow(bedroom, -5, 0.012, -3, 3.89, 5.47);
   box(bedroom, -4.95, 0.018, -2.83, 3.21, 0.035, 4.25, 0x55457a, 0.016);
+  await yieldForInput();
   const desk = group(world, 1.65, 0, -6.13),
     desktop = group(desk, 0, 1.259, 0);
   shadow(desk, 0, 0.02, 0.04, 6, 2.78);
@@ -706,6 +716,7 @@ export function createWorld(renderer, lite, locations, invalidate) {
   aura(deskLight, 0.584, 3.52, -4.56, pink, 2.6, 0.63);
   lamp(deskLight, 0.51, 3.56, -4.03, pink, 4.5, 3.7);
 
+  await yieldForInput();
   const lounge = group(world, 7.41, 0, -6.92);
   box(lounge, 0, 2.202, -0.034, 4.278, 3.911, 0.222, 0x28243e, 0.09);
   for (let j = -8; j <= 8; j++)
@@ -781,6 +792,7 @@ export function createWorld(renderer, lite, locations, invalidate) {
     cyl(ch, 0.253, 1.118, 0.356, 0.068, 0.2, 0xb98fe6);
   }
   plant(dining, 0, 1.027, 0, 0.49);
+  await yieldForInput();
   const gym = group(world, -4.63, 0, 5.27);
   box(gym, 0, 0.027, 0, 3.51, 0.053, 1.787, 0x1e203a, 0.023);
   box(gym, -0.42, 0.182, 0, 2.59, 0.243, 1.079, 0x666680, 0.102);
@@ -911,6 +923,7 @@ export function createWorld(renderer, lite, locations, invalidate) {
   );
   box(bath, -0.834, 0.075, -0.06, 1.79, 0.055, 0.792, 0x87c5cc, 0.026);
 
+  await yieldForInput();
   const frost = canvas(384, 384, (g, w, h) => {
     const grad = g.createLinearGradient(0, 0, w, h);
     ["#438199", "#b3ede7", "#7eafcf", "#9ae4db", "#6a92b5"].forEach((c, i) =>
@@ -964,6 +977,7 @@ export function createWorld(renderer, lite, locations, invalidate) {
   label(bathDoor, "BATH", 1.04, 2.23, 2.009, 1.06, 0.31, "#203150");
   box(bath, 2.01, 1.86, 1.502, 0.063, 3.72, 0.96, frosted);
 
+  await yieldForInput();
   const atlas = group(world, 5.49, 0, 4.52),
     earth = group(atlas, 0, 1.74, 0);
   shadow(atlas, 0, 0.018, 0, 4.6, 3.6);
@@ -1106,25 +1120,30 @@ export function createWorld(renderer, lite, locations, invalidate) {
       );
     });
   }
+  await yieldForInput();
   for (let o of [...me.legs, ...me.eyes]) bake(o);
   if (lite) {
     bake(me.head, me.eyes);
     for (let o of me.arms)
       bake(o, [...o.children.filter((c) => c.material === me.hoodie)]);
   }
+  await yieldForInput();
   bake(room);
   bake(bedroom);
   bake(bath, [bathDoor]);
   bake(kitchen, [espresso]);
   bake(espresso);
+  await yieldForInput();
   bake(gym);
   bake(dining);
   bake(lounge, [tv]);
   bake(desk, [desktop, chair]);
+  await yieldForInput();
   bake(chair);
   bake(desktop, [lid, ...bots.map((o) => o.b)]);
   bake(lid);
   bots.forEach(({ b }) => bake(b));
+  await yieldForInput();
   bake(guest.body, [guest.head]);
   bake(guest.head);
   bake(deskLight, [rail]);

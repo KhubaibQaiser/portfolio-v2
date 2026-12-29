@@ -91,6 +91,9 @@ describe("proposeProjectInput", () => {
       { status: "published" },
       { is_featured: true },
       { sort_order: 0 },
+      { chapters: [] },
+      { videos: [] },
+      { highlight: "Result" },
       { show_in_resume: true },
       { gallery: [{ url: "https://media.example.com/a.png", alt: "" }] },
     ]) {

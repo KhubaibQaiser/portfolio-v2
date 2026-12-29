@@ -13,6 +13,7 @@ import {
 
 type ContactSectionProps = {
   email: string;
+  studio?: boolean;
 };
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
@@ -33,7 +34,7 @@ function firstValidationMessage(body: unknown): string | undefined {
   return typeof message === "string" ? message : undefined;
 }
 
-export function ContactSection({ email }: ContactSectionProps) {
+export function ContactSection({ email, studio = false }: ContactSectionProps) {
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [copied, setCopied] = useState(false);
@@ -120,17 +121,21 @@ export function ContactSection({ email }: ContactSectionProps) {
       <div className="max-w-container mx-auto px-(--container-padding)">
         <motion.div
           variants={sectionVariants}
-          initial="hidden"
+          initial={studio ? false : "hidden"}
           whileInView="visible"
           viewport={{ once: true, margin: "-100px" }}
           className="mx-auto max-w-2xl text-center"
         >
-          <p className="text-accent font-mono text-sm">05. What&apos;s Next?</p>
-          <h2 className="text-h1 mt-3 font-semibold tracking-tight">Get In Touch</h2>
-          <p className="text-body-lg text-muted-foreground mt-4 leading-relaxed">
-            I&apos;m currently open to new opportunities. Whether you have a question or
-            just want to say hi, my inbox is always open.
-          </p>
+          {!studio && (
+            <>
+              <p className="text-accent font-mono text-sm">05. What&apos;s Next?</p>
+              <h2 className="text-h1 mt-3 font-semibold tracking-tight">Get In Touch</h2>
+              <p className="text-body-lg text-muted-foreground mt-4 leading-relaxed">
+                I&apos;m currently open to new opportunities. Whether you have a question
+                or just want to say hi, my inbox is always open.
+              </p>
+            </>
+          )}
 
           <div className="mt-6 flex items-center justify-center gap-2">
             <a
@@ -166,6 +171,7 @@ export function ContactSection({ email }: ContactSectionProps) {
                 <input
                   id="name"
                   name="name"
+                  autoComplete="name"
                   type="text"
                   required
                   className={cn(
@@ -183,6 +189,7 @@ export function ContactSection({ email }: ContactSectionProps) {
                 <input
                   id="email"
                   name="email"
+                  autoComplete="email"
                   type="email"
                   required
                   className={cn(

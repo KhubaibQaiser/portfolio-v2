@@ -151,6 +151,17 @@ export async function saveProject(
     return { success: false, error: "Gallery images must come from the media library." };
   }
 
+  const artwork = [
+    ...(parsed.data.videos ?? []).map((v) => v.poster_url),
+    ...(parsed.data.chapters ?? []).map((c) => c.image_url),
+  ];
+  if (mediaBase && artwork.some((url) => url && !isMediaUrl(url, mediaBase))) {
+    return {
+      success: false,
+      error: "Video posters and chapter images must come from the media library.",
+    };
+  }
+
   try {
     if (id) {
       await repo.updateProject(id, parsed.data, expectedRevision);

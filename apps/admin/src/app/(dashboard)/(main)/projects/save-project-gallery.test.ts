@@ -23,6 +23,25 @@ describe("saveProject gallery validation", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
+  it("round-trips ordered stories and rejects third-party poster or chapter images", async () => {
+    const form = await formFor("with-story", []);
+    const video = { title: "Walkthrough", url: "https://youtu.be/3KDY6SXwLZM" };
+    const chapter = { title: "Design", body: "How this works" };
+    const invalid = "https://evil.example.net/a.jpg";
+    for (const fields of [
+      { videos: [{ ...video, poster_url: invalid }] },
+      { chapters: [{ ...chapter, image_url: invalid }] },
+    ]) {
+      expect((await saveProject(null, { ...form, ...fields })).success).toBe(false);
+    }
+    const story = {
+      videos: [{ ...video, poster_url: "https://media.example.com/a.jpg" }],
+      chapters: [chapter, { title: "Results", body: "Impact" }],
+    };
+    expect(await saveProject(null, { ...form, ...story })).toEqual({ success: true });
+    expect(await repo.getProjectBySlug("with-story")).toMatchObject(story);
+  });
+
   it("rejects gallery images that are not on the media host", async () => {
     const result = await saveProject(
       null,

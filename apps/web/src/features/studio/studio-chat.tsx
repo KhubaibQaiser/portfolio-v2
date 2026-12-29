@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+import { icons } from "./icons";
 import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState } from "react";
 import { AssistantMarkdown } from "@/components/chat/assistant-markdown";
@@ -16,6 +18,7 @@ export default function StudioChat({
   name: string;
   guide?: number;
 }) {
+  const [speaking, setSpeaking] = useState<string | null>(null);
   const [input, setInput] = useState(""),
     [cooldown, setCooldown] = useState(0);
   const { messages, sendMessage, status, error, stop } = useChat({
@@ -34,6 +37,7 @@ export default function StudioChat({
     capturePortfolioEvent(PortfolioEvents.chatOpened);
     return () => {
       window.speechSynthesis?.cancel();
+      setSpeaking(null);
       capturePortfolioEvent(PortfolioEvents.chatClosed);
     };
   }, [active]);
@@ -55,7 +59,7 @@ export default function StudioChat({
   }
   return (
     <>
-      <p>Ask about {name}’s experience, projects or skills.</p>
+      <p>Ask {name}’s AI assistant about projects, experience or working together.</p>
       <div className="chatlog" role="log" ref={log}>
         {messages.map((msg) => {
           const text = msg.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
@@ -70,12 +74,19 @@ export default function StudioChat({
                   <button
                     onClick={() => {
                       speechSynthesis.cancel();
+                      if (speaking === msg.id) {
+                        setSpeaking(null);
+                        return;
+                      }
+                      setSpeaking(msg.id);
                       const voice = new SpeechSynthesisUtterance(text);
+                      voice.onend = voice.onerror = () =>
+                        setSpeaking((id) => (id === msg.id ? null : id));
                       voice.lang = "en-US";
                       speechSynthesis.speak(voice);
                     }}
                   >
-                    Read aloud
+                    {speaking === msg.id ? "Stop reading" : "Read aloud"}
                   </button>
                 )}
             </div>
@@ -90,12 +101,13 @@ export default function StudioChat({
             : "The assistant could not respond. Try again or use Get in touch."}
         </p>
       )}
-      {!busy && (
+      {!busy && (messages.length === 0 || guide !== undefined) && (
         <div className="starters">
           {agents.map(
-            ([agent, , q], i) =>
+            ([agent, icon, q], i) =>
               (guide === undefined || guide === i) && (
                 <button disabled={!!cooldown} onClick={() => ask(q)} key={agent}>
+                  <Image width={22} height={22} unoptimized src={icons[icon]!} alt="" />
                   {q}
                 </button>
               ),
