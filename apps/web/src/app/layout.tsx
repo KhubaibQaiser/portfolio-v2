@@ -7,7 +7,7 @@ import { PostHogAnalyticsProvider } from "@/components/analytics/posthog-provide
 import { PostHogPageView } from "@/components/analytics/posthog-pageview";
 import { PostHogThemeCapture } from "@/components/analytics/posthog-theme-capture";
 import { ThemeProvider } from "@/components/layout/theme-provider";
-import { SmoothScroll } from "@portfolio/ui/smooth-scroll";
+import { SiteFrame } from "@/components/layout/site-frame";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { DeferredWidgets } from "@/components/layout/deferred-widgets";
@@ -157,23 +157,29 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <Suspense fallback={null}>
               <PostHogPageView />
             </Suspense>
-            <SmoothScroll>
-              <a href="#main" className="skip-to-content">
-                Skip to content
-              </a>
-              <SiteConfigProvider
-                name={config.name}
-                email={config.email}
-                socialLinks={socialLinks}
+
+            <a href="#main" className="skip-to-content">
+              Skip to content
+            </a>
+            <SiteConfigProvider
+              name={config.name}
+              email={config.email}
+              socialLinks={socialLinks}
+            >
+              <SiteFrame
+                header={<Navbar name={config.name} navLinks={MAIN_NAV_LINKS} />}
+                footer={
+                  <>
+                    <Footer name={config.name} socialLinks={socialLinks} />
+                    <DeferredWidgets />
+                  </>
+                }
               >
-                <Navbar name={config.name} navLinks={MAIN_NAV_LINKS} />
                 <main id="main" className="relative">
                   {children}
                 </main>
-                <Footer name={config.name} socialLinks={socialLinks} />
-                <DeferredWidgets />
-              </SiteConfigProvider>
-            </SmoothScroll>
+              </SiteFrame>
+            </SiteConfigProvider>
           </PostHogAnalyticsProvider>
         </ThemeProvider>
       </body>
