@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./open-next-lambda-deps": "./src/open-next-lambda-deps.ts",
     "./ssm-paths": "./src/ssm-paths.ts",
     "./media-remote-patterns": "./src/media-remote-patterns.ts"
   },

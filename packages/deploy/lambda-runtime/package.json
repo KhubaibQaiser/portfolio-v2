@@ -1,0 +1,19 @@
+{
+  "name": "portfolio-lambda-runtime",
+  "private": true,
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1075.0",
+    "@aws-sdk/client-s3": "3.1075.0",
+    "@aws-sdk/client-secrets-manager": "3.1075.0",
+    "@aws-sdk/lib-dynamodb": "3.1075.0",
+    "@aws-sdk/s3-request-presigner": "3.1075.0",
+    "@next/env": "16.2.9",
+    "@react-pdf/renderer": "4.4.1",
+    "@swc/helpers": "0.5.15",
+    "resend": "6.17.1",
+    "styled-jsx": "5.1.6"
+  },
+  "overrides": {
+    "@aws-sdk/util-dynamodb": "3.996.5"
+  }
+}

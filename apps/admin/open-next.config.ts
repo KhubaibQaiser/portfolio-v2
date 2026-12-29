@@ -1,5 +1,4 @@
 import type { OpenNextConfig } from "@opennextjs/aws/types/open-next";
-import { OPEN_NEXT_LAMBDA_PACKAGES } from "@portfolio/deploy/open-next-lambda-deps";
 
 /**
  * OpenNext build config for the admin app. Mirrors the web app: AWS Lambda
@@ -9,15 +8,12 @@ import { OPEN_NEXT_LAMBDA_PACKAGES } from "@portfolio/deploy/open-next-lambda-de
  * Tag cache disabled — admin is force-dynamic; keeps the build from emitting
  * tag-cache/queue artifacts the shared construct no longer provisions.
  */
+// The deploy build adds the locked server dependencies after bundling.
 const config = {
   default: {
     override: {
       wrapper: "aws-lambda-streaming",
       queue: "direct",
-    },
-    install: {
-      packages: [...OPEN_NEXT_LAMBDA_PACKAGES],
-      arch: "arm64",
     },
   },
   dangerous: {

@@ -1,25 +1,55 @@
-/**
- * Packages OpenNext must npm-install into the Lambda artifact root node_modules.
- *
- * Turbopack (Next.js 16 default) externalizes some Node deps into
- * `.next/node_modules/` with hashed names. Those externals still require their
- * transitive deps at runtime via normal Node resolution walking up to the
- * Lambda task root. Listing them here ensures the full dependency tree is
- * present alongside any Turbopack externals.
- *
- * Pin versions to match packages/data and packages/ai. Webpack production
- * builds (`next build --webpack`) reduce reliance on this list but it remains
- * a safety net for any remaining externals.
- */
-export const OPEN_NEXT_LAMBDA_PACKAGES = [
-  "@swc/helpers@0.5.15",
-  "styled-jsx@5.1.6",
-  "@next/env@16.2.9",
-  "@react-pdf/renderer@4.4.1",
-  "@aws-sdk/client-s3@3.1075.0",
-  "@aws-sdk/s3-request-presigner@3.1075.0",
-  "@aws-sdk/client-dynamodb@3.1075.0",
-  "@aws-sdk/lib-dynamodb@3.1075.0",
-  "@aws-sdk/client-secrets-manager@3.1075.0",
-  "resend@6.17.1",
-] as const;
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const runtime = fileURLToPath(new URL("../lambda-runtime/", import.meta.url));
+const { dependencies } = JSON.parse(
+  readFileSync(path.join(runtime, "package.json"), "utf8"),
+) as {
+  dependencies: Record<string, string>;
+};
+
+// OpenNext's install hook catches npm errors and can still emit a broken Lambda.
+// Resolve the same locked Linux tree once for both servers, failing on any error.
+export function installServerDependencies(): void {
+  execFileSync(
+    "npm",
+    ["ci", "--os=linux", "--cpu=arm64", "--ignore-scripts", "--no-audit", "--no-fund"],
+    {
+      cwd: runtime,
+      stdio: "inherit",
+    },
+  );
+}
+
+export function verifyServerDependencies(server: string): void {
+  const root = realpathSync(server);
+  const resolve = createRequire(path.join(root, "index.mjs")).resolve;
+  for (const id of [
+    "@swc/helpers/_/_interop_require_default",
+    ...Object.keys(dependencies),
+  ]) {
+    // Unless checked, Node can walk up into the checkout's node_modules,
+    // which isn't included in the generated Lambda ZIP.
+    const resolved = realpathSync(resolve(id));
+    if (!resolved.startsWith(root + path.sep)) {
+      throw new Error(
+        `Missing bundled dependency ${id} in ${root} (resolved outside the Lambda)`,
+      );
+    }
+  }
+}
+
+export function packageServerDependencies(appDir: string): void {
+  const server = path.join(appDir, ".open-next", "server-functions", "default");
+  if (!existsSync(path.join(server, "index.mjs"))) {
+    throw new Error(`Missing OpenNext server entry point in ${server}`);
+  }
+  cpSync(path.join(runtime, "node_modules"), path.join(server, "node_modules"), {
+    recursive: true,
+    dereference: true,
+  });
+  verifyServerDependencies(server);
+}
