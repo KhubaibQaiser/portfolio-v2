@@ -194,7 +194,7 @@ export function Studio({
 }) {
   const path = usePathname();
   const home = path === "/studio";
-  // Direct visits to a résumé or project should never initialize WebGL.
+  // Direct visits to a resume or project should never initialize WebGL.
   const [visited, setVisited] = useState(home);
   if (home && !visited) setVisited(true);
   const feedback = useFeedback(home);
@@ -271,7 +271,7 @@ export function Studio({
               href="/studio/resume"
               aria-current={path === "/studio/resume" ? "page" : undefined}
             >
-              Résumé
+              Resume
             </Link>
             <Link
               href="/studio/contact"

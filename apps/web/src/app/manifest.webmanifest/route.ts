@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
 import { fetchAbout, fetchSiteConfig } from "@/lib/data";
 
+export const dynamic = "force-static";
 export const revalidate = 172800;
 
-export default async function manifest(): Promise<MetadataRoute.Manifest> {
+export async function GET() {
   const [config, about] = await Promise.all([fetchSiteConfig(), fetchAbout()]);
 
-  return {
+  const manifest: MetadataRoute.Manifest = {
     name: `${config.name} — ${config.title}`,
     short_name: config.name.split(" ")[0] ?? config.name,
     description: `${config.title} with ${about.years_experience}+ years of experience. ${config.description}`,
@@ -25,4 +26,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       },
     ],
   };
+  return Response.json(manifest, {
+    headers: { "Content-Type": "application/manifest+json" },
+  });
 }

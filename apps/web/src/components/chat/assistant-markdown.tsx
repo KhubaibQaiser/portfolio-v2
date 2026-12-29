@@ -4,7 +4,20 @@ import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
 import { cn } from "@/lib/utils";
 
-const remarkPlugins = [remarkGfm];
+type MarkdownNode = { type: string; value?: string; children?: MarkdownNode[] };
+
+// GFM tables can't contain literal newlines. Accept only a bare break from the
+// parser, keeping code examples intact and all other HTML escaped.
+function remarkLineBreaks() {
+  return function visit(node: MarkdownNode) {
+    node.children?.forEach((child, i, children) => {
+      if (child.type === "html" && /^<br\s*\/?>$/i.test(child.value ?? "")) {
+        children[i] = { type: "break" };
+      } else if (child.children) visit(child);
+    });
+  };
+}
+const remarkPlugins = [remarkGfm, remarkLineBreaks];
 
 const mdComponents: Components = {
   p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
@@ -71,7 +84,7 @@ const mdComponents: Components = {
   ),
   hr: () => <hr className="border-border/60 my-3" />,
   table: ({ children }) => (
-    <div className="mb-2 max-w-full overflow-x-auto last:mb-0">
+    <div className="chat-table mb-2 max-w-full overflow-x-auto last:mb-0">
       <table className="w-full border-collapse text-xs">{children}</table>
     </div>
   ),

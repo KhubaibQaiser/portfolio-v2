@@ -78,21 +78,27 @@ export default function StudioChat({
             const text = msg.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
             return (
               <div key={msg.id} className={"message " + msg.role}>
-                <AssistantMarkdown content={text} />
+                {msg.role === "user" ? text : <AssistantMarkdown content={text} />}
                 {msg.role === "assistant" &&
                   text &&
                   !busy &&
                   typeof window !== "undefined" &&
                   "speechSynthesis" in window && (
                     <button
-                      onClick={() => {
+                      onClick={(event) => {
                         speechSynthesis.cancel();
                         if (speaking === msg.id) {
                           setSpeaking(null);
                           return;
                         }
                         setSpeaking(msg.id);
-                        const voice = new SpeechSynthesisUtterance(text);
+                        const reply =
+                          event.currentTarget.parentElement?.querySelector<HTMLElement>(
+                            ".chat-md",
+                          );
+                        const voice = new SpeechSynthesisUtterance(
+                          reply?.innerText ?? text,
+                        );
                         voice.onend = voice.onerror = () =>
                           setSpeaking((id) => (id === msg.id ? null : id));
                         voice.lang = "en-US";

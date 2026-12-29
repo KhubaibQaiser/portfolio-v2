@@ -640,6 +640,7 @@ html:has(.studio .chat-panel[open][data-expanded]) {
   }
   .chat-panel .chatlog {
     flex: 1;
+    container-type: inline-size;
     max-height: none;
     padding: 6px 4px 10px;
     overscroll-behavior: contain;
@@ -657,6 +658,30 @@ html:has(.studio .chat-panel[open][data-expanded]) {
     margin-left: auto;
     width: fit-content;
     max-width: 88%;
+    white-space: pre-wrap;
+    font-size: 0.95em;
+  }
+  .chat-panel .chat-md {
+    font-size: inherit;
+    line-height: 1.6;
+    color: #e2e2ef;
+  }
+  .chat-panel .chat-md p {
+    color: inherit;
+    margin: 0 0 0.8em;
+  }
+  .chat-panel .chat-md p:last-child {
+    margin-bottom: 0;
+  }
+  .chat-panel .chat-md :is(h3, h4) {
+    font-size: 1.08em;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--paper);
+    margin: 1em 0 0.6em;
+  }
+  .chat-panel .chat-md > :first-child {
+    margin-top: 0;
   }
   .chat-panel .message a {
     display: inline;
@@ -665,9 +690,75 @@ html:has(.studio .chat-panel[open][data-expanded]) {
     border: 0;
     background: none;
   }
-  .chat-panel .message table {
-    display: block;
-    overflow: auto;
+  .chat-panel .chat-table {
+    border: 1px solid var(--edge);
+    border-radius: 14px;
+    background: #10102252;
+    margin-block: 0.75em 1em;
+  }
+  .chat-panel .chat-table table {
+    width: 100%;
+    font-size: 0.94em;
+    line-height: 1.55;
+  }
+  .chat-panel .chat-table :is(th, td) {
+    padding: 0.75em 0.9em;
+    border-color: var(--edge);
+    min-width: 8em;
+    text-align: left;
+    vertical-align: top;
+  }
+  .chat-panel .chat-table th {
+    background: #80efd60b;
+    color: var(--mint);
+    font-weight: 600;
+  }
+  .chat-panel .chat-table td:first-child {
+    color: var(--paper);
+    font-weight: 550;
+  }
+  /* Give label/value replies a stable label column. Wider comparisons scroll
+     inside their own wrapper instead of shrinking words or the whole chat. */
+  .chat-panel table:has(> thead th:nth-child(2):last-child) {
+    table-layout: fixed;
+    & th:first-child {
+      width: clamp(9.5em, 24cqi, 13em);
+    }
+  }
+  @container (max-width: 425px) {
+    .chat-panel table:has(> thead th:nth-child(2):last-child) {
+      &,
+      & thead,
+      & tbody {
+        display: block;
+      }
+      & th:first-child {
+        width: auto;
+      }
+      & tr {
+        display: grid;
+        padding: 0.7em 0.9em;
+        gap: 0.25em;
+        border-bottom: 1px solid var(--edge);
+      }
+      & thead tr {
+        display: flex;
+        background: #80efd60b;
+      }
+      & th + th::before {
+        content: " / ";
+      }
+      & :is(th, td) {
+        width: auto;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+      & tbody tr:last-child {
+        border: 0;
+      }
+    }
   }
   .chat-panel[data-expanded][open] {
     width: 100%;
