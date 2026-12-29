@@ -2,31 +2,32 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
-import poster from "./assets/room.webp";
-import compact from "./assets/compact.webp";
+import { Box, ArrowLeft, Sparkles, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { icons } from "./icons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { SKILL_CATEGORIES } from "@portfolio/shared/constants";
 import { firstNameFromDisplayName } from "@/components/layout/site-config-provider";
 import { capturePortfolioEvent } from "@/lib/analytics/capture-client";
 import { PortfolioEvents } from "@/lib/analytics/events";
-import { agents, locationsFor, type StudioData } from "./data";
+import { agents, type StudioData } from "./data";
 import { Experience } from "./experience";
 const StudioChat = dynamic(() => import("./studio-chat"), {
   loading: () => <p>Opening assistant…</p>,
 });
 
-const Contact = dynamic(
-  () => import("@/components/sections/contact").then((m) => m.ContactSection),
-  { loading: () => <p>Opening contact…</p> },
-);
 const titles = {
-  projects: "Selected products",
   experience: "Experience",
   skills: "Technology",
   about: "About me",
   recommendations: "Recommendations",
-  contact: "Contact",
   chat: "AI assistant",
   guides: "Meet the AI team",
   play: "Neon rally",
@@ -64,30 +65,12 @@ function Arcade() {
 }
 function Reading({ data, panel }: { data: StudioData; panel: Panel }) {
   switch (panel) {
-    case "projects":
-      return (
-        <>
-          {data.projects.map((p) => (
-            <article className="item" key={p.slug}>
-              <small>{p.role}</small>
-              <h3>{p.title}</h3>
-              <p>{p.summary}</p>
-              <small>{p.tech_tags.join(" · ")}</small>
-              <Link prefetch={false} href={"/projects/" + p.slug}>
-                View project ↗
-              </Link>
-            </article>
-          ))}
-          <Link prefetch={false} href="/projects">
-            All projects ↗
-          </Link>
-        </>
-      );
     case "about":
       return <p className="copy">{data.bio}</p>;
     case "skills":
       return (
         <>
+          {data.stack.length > 0 && <p className="tech">{data.stack.join(" · ")}</p>}
           {Object.entries(SKILL_CATEGORIES).map(([key, label]) => {
             const list = data.skills.filter((s) => s.category === key);
             return list.length ? (
@@ -111,8 +94,6 @@ function Reading({ data, panel }: { data: StudioData; panel: Panel }) {
           ))}
         </>
       );
-    case "contact":
-      return <Contact email={data.email} />;
     case "experience":
       return <Experience data={data} />;
     case "play":
@@ -121,32 +102,43 @@ function Reading({ data, panel }: { data: StudioData; panel: Panel }) {
       return null;
   }
 }
-function Clock() {
-  const [now, setNow] = useState<Date>();
-  useEffect(() => {
-    const update = () => setNow(new Date());
-    update();
-    const timer = setInterval(update, 15000);
-    return () => clearInterval(timer);
-  }, []);
-  const at = (timeZone?: string) =>
-    now?.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone }) ??
-    "– –";
+type StudioContextValue = {
+  data: StudioData;
+  open: (key: Panel, agent?: number) => void;
+};
+const StudioContext = createContext<StudioContextValue | null>(null);
+export function useStudio() {
+  const studio = useContext(StudioContext);
+  if (!studio) throw new Error("Missing studio layout");
+  return studio;
+}
+export function AskButton() {
+  const { data, open } = useStudio();
+  const first = firstNameFromDisplayName(data.name);
   return (
-    <div className="tz">
-      Islamabad, Pakistan &nbsp; <time>{at("Asia/Karachi")}</time>
-      <br />
-      Your time &nbsp; <time>{at()}</time>
-    </div>
+    <button
+      className="assistant-trigger"
+      aria-label={`Ask ${first}’s AI · Open AI chat`}
+      onClick={() => open("chat")}
+    >
+      <Sparkles size={18} />
+      Ask {first}’s AI
+    </button>
   );
 }
-export function Studio({ data }: { data: StudioData }) {
-  const root = useRef<HTMLDivElement>(null),
-    dialog = useRef<HTMLDialogElement>(null);
+
+export function Studio({
+  data,
+  children,
+}: {
+  data: StudioData;
+  children: React.ReactNode;
+}) {
+  const path = usePathname();
+  const home = path === "/studio";
+  const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<Panel | null>(null),
     [guide, setGuide] = useState<number>();
-  const [mode, setMode] = useState<"loading" | "ready" | "basic" | "invite">("invite");
-  const [quality, setQuality] = useState<boolean | null>(null);
   const [chatLoaded, setChatLoaded] = useState(false);
   const first = firstNameFromDisplayName(data.name);
   const open = useCallback((key: Panel, agent?: number) => {
@@ -162,270 +154,106 @@ export function Studio({ data }: { data: StudioData }) {
     }
   }, [panel]);
   useEffect(() => {
-    const el = root.current!;
-    const lite = quality;
-    let cancelled = false,
-      dispose: (() => void) | undefined;
-    function failed() {
-      if (cancelled) return;
-      dispose?.();
-      dispose = undefined;
-      setMode("basic");
-      capturePortfolioEvent(PortfolioEvents.studioRenderer, { mode: "fallback" });
-    }
-    const timer = setTimeout(async () => {
-      try {
-        if (!window.WebGL2RenderingContext) {
-          failed();
-          return;
-        }
-        if (lite === null) return;
-        const { mount } = await import("./runtime");
-        if (cancelled) return;
-        dispose = mount(el, {
-          lite,
-          open,
-          failed,
-          locations: locationsFor(data.roles).map((c) => [c.lon, c.lat]),
-        });
-        setMode("ready");
-        capturePortfolioEvent(PortfolioEvents.studioRenderer, {
-          mode: lite ? "lite" : "standard",
-        });
-      } catch {
-        failed();
-      }
-    }, 100);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      dispose?.();
-    };
-  }, [data.roles, quality, open]);
-  const links: Panel[] = [
-    "projects",
-    "experience",
-    "skills",
-    ...(data.testimonials.length ? ["recommendations" as const] : []),
-    "about",
-  ];
+    dialog.current?.close();
+  }, [path]);
   return (
-    <div className="studio dark" ref={root} data-renderer={mode}>
-      <header>
-        <div className="logo">
-          <i>&lt;{first[0]}/&gt;</i>
-          {data.name}
-        </div>
-        <div className="row">
-          <Link prefetch={false} href="/resume">
-            Résumé ↗
+    <StudioContext value={{ data, open }}>
+      <div className="studio dark">
+        <header>
+          <Link href="/studio" className="logo">
+            <Box size={27} aria-hidden />
+            {data.name}
           </Link>
-          <button className="primary" onClick={() => open("contact")}>
-            Get in touch ↗
-          </button>
-        </div>
-      </header>
-      <div className="spread">
-        <aside>
-          <div className="meta mint">
-            {data.status === "unavailable"
-              ? data.location
-              : "● Open to remote teams worldwide"}
-          </div>
-          <h1>{data.title}</h1>
-          <h2 className="stats">
-            {data.years} years · {data.countries} countries
-          </h2>
-          <p>{data.intro}</p>
-          <small>{data.stack.slice(0, 5).join(" · ")}</small>
-          <div className="links">
-            {links.map((key) => (
-              <button key={key} onClick={() => open(key)}>
-                {key === "projects"
-                  ? "Products"
-                  : key === "skills"
-                    ? "Stack"
-                    : titles[key]}
-                <span>{key === "experience" ? "◎" : "↗"}</span>
-              </button>
-            ))}
-          </div>
-          <Clock />
-          <noscript>
-            <Link prefetch={false} href="/#experience">
-              Experience
+          <nav aria-label="Portfolio">
+            {!home && (
+              <Link
+                href="/studio/projects"
+                aria-current={path.startsWith("/studio/projects") ? "page" : undefined}
+              >
+                Projects
+              </Link>
+            )}
+            <button onClick={() => open("experience")}>Experience</button>
+            <Link
+              href="/studio/resume"
+              aria-current={path === "/studio/resume" ? "page" : undefined}
+            >
+              Résumé
             </Link>
-            <Link prefetch={false} href="/projects">
-              Projects
-            </Link>
-            <Link prefetch={false} href="/#contact">
+            <Link
+              href="/studio/contact"
+              aria-current={path === "/studio/contact" ? "page" : undefined}
+            >
               Contact
             </Link>
-          </noscript>
-        </aside>
-        <section id="stage" aria-label="Interactive home studio">
-          <div className="overview" hidden={mode === "ready"}>
-            <picture>
-              <source media="(max-width: 820px)" srcSet={compact.src} />
-              <Image
-                id="poster"
-                alt="A miniature home office with a gym, workspace and globe"
-                src={poster}
-                width={1060}
-                height={746}
-                unoptimized
-                fetchPriority="high"
-                loading="eager"
-              />
-            </picture>
-            <button className="hot desk" onClick={() => open("projects")}>
-              Products
+          </nav>
+        </header>
+        {children}
+        {!home && (
+          <footer>
+            <AskButton />
+            <Link href="/studio">
+              <ArrowLeft size={16} />
+              Back to studio
+            </Link>
+          </footer>
+        )}
+        <dialog
+          ref={dialog}
+          className={panel === "experience" ? "career" : ""}
+          aria-labelledby="panelHeading"
+          onClose={() => setPanel(null)}
+        >
+          <div className="row">
+            <h2 id="panelHeading">
+              {panel === "chat" ? "Ask " + first : panel ? titles[panel] : ""}
+            </h2>
+            <button
+              className="dismiss"
+              onClick={() => dialog.current?.close()}
+              aria-label="Close"
+            >
+              <X size={20} />
             </button>
-            <button className="hot mini" onClick={() => open("chat")}>
-              Ask {first}
-            </button>
-            <button className="hot globe" onClick={() => open("experience")}>
+          </div>
+          {panel === "experience" && (
+            <div className="profile-links">
+              <button onClick={() => open("skills")}>Skills</button>
+              <button onClick={() => open("about")}>About me</button>
+              {data.testimonials.length > 0 && (
+                <button onClick={() => open("recommendations")}>Recommendations</button>
+              )}
+            </div>
+          )}
+          {panel && ["skills", "about", "recommendations"].includes(panel) && (
+            <button onClick={() => open("experience")}>
+              <ArrowLeft size={16} />
               Experience
             </button>
-            <button className="hot tv" onClick={() => open("play")}>
-              Play
-            </button>
-          </div>
-          <canvas
-            id="gl"
-            aria-label="Drag to orbit, pinch to zoom or use Map for accessible controls"
-          />
-          {(mode === "invite" || mode === "loading") && (
-            <button
-              className="primary enter"
-              disabled={mode === "loading"}
-              onClick={() => {
-                setQuality(innerWidth <= 820 || navigator.hardwareConcurrency <= 4);
-                setMode("loading");
-              }}
-            >
-              {mode === "loading" ? "Opening studio…" : "Explore in 3D"}
-            </button>
           )}
-          <div id="simtime" className="sim" />
-          <div id="pins" className="sim" />
-          <div className="bar sim">
-            <button id="map">Map</button>
-            <button id="profile">Mini me</button>
-            <button id="lights">Lights</button>
-            <button onClick={() => open("play")}>▷ Play</button>
-            <button id="reset">Home</button>
-          </div>
-          <div className="tray sim">
-            <button id="cycle">Auto</button>
-            <span id="activity">Saying hello</span>
-            <button id="actions">Actions</button>
-            <button id="motion">Pause</button>
-            <button id="minus" aria-label="Zoom out">
-              −
-            </button>
-            <button id="plus" aria-label="Zoom in">
-              +
-            </button>
-          </div>
-        </section>
+          {panel === "guides" && (
+            <>
+              <p>Four ways to start a conversation with the same portfolio assistant.</p>
+              {agents.map(([name, icon, q], i) => (
+                <button className="agent" key={name} onClick={() => open("chat", i)}>
+                  <Image width={30} height={30} alt="" src={icons[icon]!} unoptimized />
+                  <span>
+                    <b>{name}</b>
+                    <br />
+                    {q}
+                  </span>
+                </button>
+              ))}
+            </>
+          )}
+          {chatLoaded && (
+            <div hidden={panel !== "chat"}>
+              <StudioChat active={panel === "chat"} guide={guide} name={first} />
+            </div>
+          )}
+          {panel && <Reading panel={panel} data={data} />}
+        </dialog>
       </div>
-      <footer>
-        <div className="row">
-          <button
-            aria-label={`Ask ${first} · Open AI chat`}
-            className="primary"
-            onClick={() => open("chat")}
-          >
-            ✦ Ask {first}
-          </button>
-          <button id="guides" onClick={() => open("guides")}>
-            AI team
-          </button>
-          <button className="sim" id="visit">
-            Join in
-          </button>
-        </div>
-        <span id="notice" role="status">
-          {mode === "ready"
-            ? "Drag to orbit · Tap a label to explore"
-            : mode === "basic"
-              ? "Static studio · Portfolio and chat available"
-              : mode === "invite"
-                ? "Browse my work or step inside"
-                : "Preparing studio…"}
-        </span>
-        <div className="row sim">
-          <button id="tour">▷ Tour</button>
-          <button id="hints">Labels</button>
-          <button
-            aria-pressed={!!quality}
-            onClick={() => {
-              setMode("loading");
-              setQuality(!quality);
-            }}
-          >
-            {quality ? "Lite ✓" : "Lite"}
-          </button>
-          <button
-            onClick={() => {
-              setQuality(null);
-              setMode("invite");
-            }}
-          >
-            Exit 3D
-          </button>
-        </div>
-      </footer>
-      <dialog id="modal" aria-labelledby="title">
-        <div className="row">
-          <h2 id="title" />
-          <button id="close" aria-label="Close">
-            ×
-          </button>
-        </div>
-        <div id="content" />
-      </dialog>
-      <dialog
-        ref={dialog}
-        className={panel === "experience" ? "career" : ""}
-        aria-labelledby="panelHeading"
-        onClose={() => setPanel(null)}
-      >
-        <div className="row">
-          <h2 id="panelHeading">
-            {panel === "chat" ? "Ask " + first : panel ? titles[panel] : ""}
-          </h2>
-          <button
-            className="dismiss"
-            onClick={() => dialog.current?.close()}
-            aria-label="Close"
-          >
-            ×
-          </button>
-        </div>
-        {panel === "guides" && (
-          <>
-            <p>Four ways to start a conversation with the same portfolio assistant.</p>
-            {agents.map(([name, icon, q], i) => (
-              <button className="agent" key={name} onClick={() => open("chat", i)}>
-                <Image width={30} height={30} alt="" src={icons[icon]!} unoptimized />
-                <span>
-                  <b>{name}</b>
-                  <br />
-                  {q}
-                </span>
-              </button>
-            ))}
-          </>
-        )}
-        {chatLoaded && (
-          <div hidden={panel !== "chat"}>
-            <StudioChat active={panel === "chat"} guide={guide} name={first} />
-          </div>
-        )}
-        {panel && <Reading panel={panel} data={data} />}
-      </dialog>
-    </div>
+    </StudioContext>
   );
 }

@@ -15,12 +15,21 @@ import type { ClientRateLimit } from "../config";
  * rejects anything else instead of silently dropping it.
  */
 export const proposeProjectInput = projectSchema
-  .omit({
-    status: true,
-    sort_order: true,
-    is_featured: true,
-    show_in_resume: true,
-    gallery: true,
+  .pick({
+    title: true,
+    slug: true,
+    description: true,
+    summary: true,
+    cover_url: true,
+    tech_tags: true,
+    role: true,
+    type: true,
+    github_url: true,
+    live_url: true,
+    playstore_url: true,
+    appstore_url: true,
+    resume_status: true,
+    resume_description: true,
   })
   .strict();
 

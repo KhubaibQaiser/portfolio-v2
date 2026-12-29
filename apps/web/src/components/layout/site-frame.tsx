@@ -14,7 +14,7 @@ export function SiteFrame({
   footer: ReactNode;
 }) {
   const path = usePathname();
-  if (path === "/studio") return children;
+  if (path === "/studio" || path.startsWith("/studio/")) return children;
   return (
     <SmoothScroll>
       {header}

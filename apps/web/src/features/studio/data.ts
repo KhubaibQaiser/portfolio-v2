@@ -1,10 +1,4 @@
-import type {
-  Experience,
-  Project,
-  Skill,
-  Testimonial,
-  About,
-} from "@portfolio/shared/schemas";
+import type { Experience, Skill, Testimonial, About } from "@portfolio/shared/schemas";
 export type Job = Pick<
   Experience,
   | "id"
@@ -19,7 +13,6 @@ export type Job = Pick<
 >;
 export interface StudioData {
   name: string;
-  email: string;
   title: string;
   intro: string;
   location: string;
@@ -29,7 +22,6 @@ export interface StudioData {
   status: About["status"];
   bio: string;
   roles: Job[];
-  projects: Pick<Project, "slug" | "title" | "role" | "summary" | "tech_tags">[];
   skills: Pick<Skill, "name" | "category">[];
   testimonials: Pick<Testimonial, "id" | "full_name" | "role_title" | "description">[];
 }

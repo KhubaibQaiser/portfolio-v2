@@ -1,0 +1,326 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  Box,
+  Lightbulb,
+  Map,
+  Pause,
+  Play,
+  SlidersHorizontal,
+  UserRound,
+  X,
+  Zap,
+} from "lucide-react";
+import { capturePortfolioEvent } from "@/lib/analytics/capture-client";
+import { PortfolioEvents } from "@/lib/analytics/events";
+import poster from "./assets/room.webp";
+import compact from "./assets/compact.webp";
+import { locationsFor } from "./data";
+import { AskButton, useStudio } from "./studio";
+
+type Quality = "auto" | "lite" | "standard" | "off";
+type Mode = "loading" | "ready" | "basic" | "invite";
+function preferLite() {
+  return innerWidth <= 820 || navigator.hardwareConcurrency <= 4;
+}
+
+export function Room() {
+  const { data, open } = useStudio();
+  const root = useRef<HTMLDivElement>(null);
+  const tools = useRef<HTMLDialogElement>(null);
+  const [mode, setMode] = useState<Mode>("loading");
+  const [quality, setQuality] = useState<Quality>("auto");
+  const [lite, setLite] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [focused, setFocused] = useState(false);
+  function change(next: Quality) {
+    tools.current?.close();
+    setMode(next === "off" ? "invite" : "loading");
+    setFocused(false);
+    setQuality(next);
+  }
+  useEffect(() => {
+    const el = root.current!;
+    const canvas = el.querySelector<HTMLCanvasElement>("#gl")!;
+    const controller = new AbortController();
+    let pending: WebGL2RenderingContext | null = null;
+    let cancelled = false,
+      dispose: (() => void) | undefined;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const connection = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    const defer =
+      reduced.matches ||
+      connection?.saveData ||
+      connection?.effectiveType?.includes("2g");
+    function failed() {
+      if (cancelled) return;
+      pending?.getExtension("WEBGL_lose_context")?.loseContext();
+      pending = null;
+      dispose?.();
+      dispose = undefined;
+      tools.current?.close();
+      el.querySelector<HTMLDialogElement>("#modal")?.close();
+      setMode("basic");
+      capturePortfolioEvent(PortfolioEvents.studioRenderer, { mode: "fallback" });
+    }
+    async function start() {
+      if (!window.WebGL2RenderingContext) return failed();
+      if (quality === "off" || (quality === "auto" && defer)) {
+        setMode("invite");
+        return;
+      }
+      const light = quality === "lite" || (quality === "auto" && preferLite());
+      try {
+        // Probe on the real canvas, so Three reuses the context. On a software
+        // renderer keep the poster interactive until the visitor opts in.
+        if (quality === "auto") {
+          pending = canvas.getContext("webgl2", {
+            failIfMajorPerformanceCaveat: true,
+            powerPreference: "low-power",
+            antialias: !light,
+            alpha: true,
+          });
+          if (!pending) {
+            setMode("invite");
+            return;
+          }
+        }
+        const { mount } = await import("./runtime");
+        if (cancelled) return;
+        pending = null;
+        dispose = await mount(el, {
+          signal: controller.signal,
+          lite: light,
+          failed,
+          open,
+          onFocus: setFocused,
+          onPause: setPaused,
+          locations: locationsFor(data.roles).map((c) => [c.lon, c.lat]),
+        });
+        if (cancelled) {
+          dispose();
+          return;
+        }
+        setLite(light);
+        setMode("ready");
+        capturePortfolioEvent(PortfolioEvents.studioRenderer, {
+          mode: light ? "lite" : "standard",
+        });
+      } catch {
+        failed();
+      }
+    }
+    const frame = requestAnimationFrame(() => void start());
+    function respectMotion() {
+      if (reduced.matches) {
+        tools.current?.close();
+        el.querySelector<HTMLDialogElement>("#modal")?.close();
+        setQuality("off");
+        setMode("invite");
+      }
+    }
+    reduced.addEventListener("change", respectMotion);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      pending?.getExtension("WEBGL_lose_context")?.loseContext();
+      reduced.removeEventListener("change", respectMotion);
+      cancelAnimationFrame(frame);
+      dispose?.();
+    };
+  }, [quality, open, data.roles]);
+  return (
+    <div className="room" ref={root} data-renderer={mode}>
+      <div className="spread">
+        <aside>
+          <div className="meta mint">
+            <i className="signal" />
+            {data.location}
+            {data.status !== "unavailable" &&
+              !/remote/i.test(data.location) &&
+              " · Remote"}
+          </div>
+          <h1>{data.title}</h1>
+          <p className="stats">
+            {data.years} years · {data.countries} countries
+          </p>
+          <p>{data.intro}</p>
+          <Link className="primary" href="/studio/projects">
+            View projects <ArrowUpRight size={18} />
+          </Link>
+          <noscript>
+            <Link href="/#experience">Experience</Link>
+          </noscript>
+        </aside>
+        <section id="stage" aria-label="Interactive home studio">
+          <div className="overview" hidden={mode === "ready"}>
+            <picture>
+              <source media="(max-width: 820px)" srcSet={compact.src} />
+              <Image
+                id="poster"
+                alt="A miniature home office with a gym, workspace and globe"
+                src={poster}
+                unoptimized
+                fetchPriority="high"
+                loading="eager"
+              />
+            </picture>
+            <button
+              aria-label="AI team"
+              className="hot desk"
+              onClick={() => open("guides")}
+            >
+              AI team
+            </button>
+            <button aria-label="Ask AI" className="hot mini" onClick={() => open("chat")}>
+              Ask AI
+            </button>
+            <button
+              aria-label="Experience"
+              className="hot globe"
+              onClick={() => open("experience")}
+            >
+              Experience
+            </button>
+            <button aria-label="Play" className="hot tv" onClick={() => open("play")}>
+              Play
+            </button>
+          </div>
+          <canvas
+            key={quality}
+            id="gl"
+            aria-label="Drag to orbit, pinch to zoom or use Room controls"
+          />
+          <div id="pins" className="sim" />
+          <div className="tray sim">
+            <div id="context" className="row" />
+          </div>
+          <div className="room-hint" hidden={focused && mode === "ready"}>
+            {mode === "loading" && (
+              <span className="splash">
+                <Box size={17} />
+                Waking up the studio…
+              </span>
+            )}
+            <span id="notice" role="status">
+              {mode === "ready"
+                ? "Drag to look around · Tap a glowing dot"
+                : mode === "basic"
+                  ? "Static studio · Portfolio and chat available"
+                  : ""}
+            </span>
+            {mode === "invite" && (
+              <button
+                className="primary"
+                onClick={() => change(preferLite() ? "lite" : "standard")}
+              >
+                Explore in 3D
+              </button>
+            )}
+          </div>
+        </section>
+      </div>
+      <footer>
+        <AskButton />
+        <div className="row sim">
+          <button id="motion" aria-label={paused ? "Resume room" : "Pause room"}>
+            {paused ? <Play size={17} /> : <Pause size={17} />}
+          </button>
+          <button
+            onClick={() => tools.current?.showModal()}
+            aria-haspopup="dialog"
+            aria-label="Room controls"
+          >
+            <SlidersHorizontal size={17} />
+            <span>Room controls</span>
+          </button>
+        </div>
+        {mode !== "ready" && (
+          <button onClick={() => open("play")}>
+            <Play size={15} />
+            Play
+          </button>
+        )}
+      </footer>
+      <dialog
+        ref={tools}
+        className="sim tools"
+        aria-labelledby="toolsTitle"
+        onClickCapture={(e) => {
+          if ((e.target as Element).closest("[data-leave]")) tools.current?.close();
+        }}
+      >
+        <div className="row">
+          <h2 id="toolsTitle">Room controls</h2>
+          <button
+            className="dismiss"
+            aria-label="Close"
+            onClick={() => tools.current?.close()}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <small>
+          <span id="simtime" /> · <span id="activity" />
+        </small>
+        <div className="tool-grid" data-leave="">
+          <button id="map">
+            <Map size={17} />
+            Map
+          </button>
+          <button id="actions">
+            <Zap size={17} />
+            Actions
+          </button>
+          <button id="lights">
+            <Lightbulb size={17} />
+            Lights
+          </button>
+          <button id="profile">
+            <UserRound size={17} />
+            Mini me
+          </button>
+          <button id="guides" onClick={() => open("guides")}>
+            AI team
+          </button>
+          <button onClick={() => open("play")}>Play</button>
+          <button id="visit">Join in</button>
+          <button id="tour">Tour</button>
+          <button id="reset">Room view</button>
+          <button id="cycle" aria-label="Automatic routine">
+            Auto
+          </button>
+        </div>
+        <div className="row">
+          <button id="minus" data-leave="" aria-label="Zoom out">
+            −
+          </button>
+          <button id="plus" data-leave="" aria-label="Zoom in">
+            +
+          </button>
+          <button id="hints">Hotspots</button>
+          <button aria-pressed={lite} onClick={() => change(lite ? "standard" : "lite")}>
+            Lite mode
+          </button>
+          <button onClick={() => change("off")}>Exit 3D</button>
+        </div>
+      </dialog>
+      <dialog id="modal" aria-labelledby="title">
+        <div className="row">
+          <h2 id="title" />
+          <button id="close" aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+        <div id="content" />
+      </dialog>
+    </div>
+  );
+}

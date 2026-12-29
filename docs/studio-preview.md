@@ -6,7 +6,19 @@ The preview runs at `/studio` in the public Next.js app. Anyone with the URL can
 
 Run `DATA_BACKEND=fixture SEED_SOURCE=committed AUTH_MODE=dev MEDIA_PUBLIC_BASE_URL=https://cdn.example.com pnpm --filter @portfolio/web dev`, then open `/studio`. Committed data uses a demo identity. The miniature, home base, working hours and fallback AI product headline are specific to Khubaib. Published experience controls the company list. A role without a recognized city is still available in the timeline and company list. Add known city coordinates and a time zone in `apps/web/src/features/studio/data.ts` when adding a new location.
 
-The poster links open chat, products, experience and the game. Entering the room loads the simulation. Opening Experience can load Three.js separately for the globe. Lite mode defaults on narrow screens and devices reporting four or fewer logical processors. Reduced motion starts the simulation paused. Exit 3D releases scene resources. The four desktop companions offer prompts for the existing portfolio assistant. Read aloud uses the browser's speech synthesis when available.
+## Phase 2 routes and interaction
+
+The unlisted layout serves `/studio`, `/studio/projects`, `/studio/projects/[slug]`, `/studio/resume` and `/studio/contact`. All routes share the portfolio assistant and the Experience dialog. A draft question survives navigation within the layout. Résumé uses the existing public résumé loader and PDF service. Contact uses the existing form, validation and Turnstile configuration. The main site URLs stay unchanged.
+
+The room renders a poster immediately. On capable devices the 3D scene loads automatically. Narrow screens and devices reporting four or fewer logical processors default to lite rendering. Data saver, 2G, reduced motion or a major WebGL performance caveat leave 3D opt-in. With reduced motion, manual entry starts paused. Without WebGL the poster still opens chat, the AI team, experience and the game. Selecting a glowing dot reveals contextual actions. Room controls contains the map, routine, lights, game, camera and quality settings. Exit 3D releases scene resources. Opening Experience can load Three.js separately for the globe. The four desktop companions offer prompts for the same portfolio assistant. Read aloud uses browser speech synthesis when available.
+
+## Editing a project
+
+In Admin → Projects, the Studio case study fields are optional. The original description remains the overview. Add up to ten ordered chapters with a heading, plain text and an optional media-library image. Add up to six ordered videos with a title and optional media-library poster. YouTube and Vimeo links become inline players on demand. Direct HTTPS MP4 and WebM files use native controls. Use permanent links that allow embedding and playback on the portfolio domain. No provider player loads until Play is pressed.
+
+The gallery starts with videos and continues with the cover, gallery images and chapter illustrations. Shared images appear once in the gallery. Cards prefer the cover, first gallery image, video poster, then a chapter illustration. An optional highlight supplies the fallback text. Existing records can display a metric from their published summaries or their project type. The project MCP cannot edit these fields.
+
+The original GymOS entry is matched by slug and repository URL. Its default video is the [walkthrough](https://youtu.be/3KDY6SXwLZM). The poster and four diagrams under `apps/web/public/studio/gymos` come from the walkthrough and [project README](https://github.com/KhubaibQaiser/fitness-app). The diagram associations use the existing paragraph headings. CMS video and chapter arrays override these defaults independently, including when those arrays are explicitly cleared.
 
 The preview uses the public data loaders and the existing cache purge described in [ADR 0008](adr/0008-on-demand-content-invalidation.md). No new persistence, model credentials or AWS resources are required. The icon files carry the LobeHub MIT license in the assets folder. Land geometry is simplified from public domain Natural Earth data. Both preview images are renders of the scene.
 

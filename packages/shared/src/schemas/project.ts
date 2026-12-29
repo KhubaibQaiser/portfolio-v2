@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { projectVideoSource } from "./project-video";
 
 export const projectTypeEnum = z.enum(["web", "mobile", "game", "open-source", "other"]);
 
@@ -40,6 +41,35 @@ export const projectSchema = z.object({
     .array(z.object({ url: z.string().url(), alt: z.string().max(200).default("") }))
     .max(12)
     .optional(),
+  /** Optional Admin-owned story fields. Old rows need no migration. */
+  videos: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(140),
+        url: z
+          .string()
+          .trim()
+          .max(2048)
+          .refine(
+            (url) => projectVideoSource(url) !== null,
+            "Use a supported HTTPS YouTube, Vimeo, MP4 or WebM link.",
+          ),
+        poster_url: z.string().url().max(2048).nullable().optional(),
+      }),
+    )
+    .max(6)
+    .optional(),
+  chapters: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(100),
+        body: z.string().trim().min(1).max(3000),
+        image_url: z.string().url().max(2048).nullable().optional(),
+      }),
+    )
+    .max(10)
+    .optional(),
+  highlight: z.string().trim().max(80).optional(),
   /** `draft` rows (created via the project MCP) are hidden from every public read until approved in Admin. */
   status: projectStatusEnum.default("published"),
 });

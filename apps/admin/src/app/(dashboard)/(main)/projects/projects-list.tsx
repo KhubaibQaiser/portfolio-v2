@@ -22,6 +22,7 @@ import {
   type Project,
   type ProjectFormData,
 } from "@portfolio/shared/schemas";
+import { projectVideoSource } from "@portfolio/shared/schemas/project-video";
 import { GalleryEditor } from "@portfolio/ui/gallery-editor";
 import { MediaPicker } from "@portfolio/ui/media-picker";
 
@@ -321,7 +322,69 @@ function ProjectEditPanel({
   const { register, handleSubmit, reset, setValue, control } = form;
   const techTags = useWatch({ control, name: "tech_tags" }) ?? [];
   const gallery = useWatch({ control, name: "gallery" }) ?? [];
-  const [picker, setPicker] = useState<"cover" | "gallery" | null>(null);
+  const videos = useFieldArray({ control, name: "videos" });
+  const chapters = useFieldArray({ control, name: "chapters" });
+  type Artwork =
+    | "cover"
+    | "gallery"
+    | `videos.${number}.poster_url`
+    | `chapters.${number}.image_url`;
+  const [picker, setPicker] = useState<Artwork | null>(null);
+  const videoValues = useWatch({ control, name: "videos" });
+  const chapterValues = useWatch({ control, name: "chapters" });
+  const fieldClass =
+    "w-full border-border bg-muted/30 rounded-lg border px-3 py-2 text-sm";
+  function artwork(
+    path: Exclude<Artwork, "cover" | "gallery">,
+    label: string,
+    url?: string | null,
+  ) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <button
+          type="button"
+          className="rounded border p-2"
+          onClick={() => setPicker(path)}
+        >
+          {url ? "Change" : "Choose"} {label}
+        </button>
+        {url && (
+          <>
+            <span className="max-w-44 truncate">{url.split("/").pop()}</span>
+            <button
+              type="button"
+              onClick={() => setValue(path, null, { shouldDirty: true })}
+            >
+              Clear
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+  function reorder(list: typeof videos | typeof chapters, i: number) {
+    return (
+      <div className="flex items-center gap-4 text-xs">
+        <button type="button" disabled={!i} onClick={() => list.move(i, i - 1)}>
+          Move up
+        </button>
+        <button
+          type="button"
+          disabled={i === list.fields.length - 1}
+          onClick={() => list.move(i, i + 1)}
+        >
+          Move down
+        </button>
+        <button
+          type="button"
+          className="ml-auto text-red-500"
+          onClick={() => list.remove(i)}
+        >
+          Remove
+        </button>
+      </div>
+    );
+  }
 
   function handleClose() {
     if (form.formState.isDirty && !confirmLeave()) return;
@@ -331,6 +394,10 @@ function ProjectEditPanel({
   async function onSubmit(formValues: ProjectEditForm) {
     setSaving(true);
     const { id, ...rest } = formValues;
+    // React Hook Form initializes optional arrays on mount. Leave legacy
+    // records alone when saving unrelated changes to a project.
+    if (!entry.videos && !rest.videos?.length) delete rest.videos;
+    if (!entry.chapters && !rest.chapters?.length) delete rest.chapters;
     const payload = {
       ...rest,
       resume_status: rest.resume_status?.trim() ? rest.resume_status.trim() : null,
@@ -460,7 +527,7 @@ function ProjectEditPanel({
         <div>
           <label className="mb-1 block text-sm font-medium">Gallery</label>
           <p className="text-muted-foreground mb-2 text-xs">
-            Shown after the cover in the project page carousel.
+            Shown after the cover. Studio videos appear before still images.
           </p>
           <GalleryEditor
             images={gallery}
@@ -468,6 +535,105 @@ function ProjectEditPanel({
             onAdd={() => setPicker("gallery")}
           />
         </div>
+        <fieldset className="space-y-3 border-t pt-3 text-sm">
+          <legend>Studio case study</legend>
+          <label className="block">
+            Result or highlight (optional)
+            <input
+              className={fieldClass}
+              maxLength={80}
+              {...register("highlight")}
+              placeholder="Shown on the card when no artwork is available"
+            />
+          </label>
+          <p className="text-muted-foreground text-xs">
+            Paste an embeddable YouTube or Vimeo URL, or an HTTPS MP4 or WebM file. The
+            first video opens as a poster. Playback requires a click.
+          </p>
+          {videos.fields.map((field, i) => (
+            <fieldset className="space-y-2 rounded-xl border p-3" key={field.id}>
+              <legend>Video {i + 1}</legend>
+              <label className="block">
+                Video title
+                <input
+                  className={fieldClass}
+                  required
+                  maxLength={140}
+                  {...register(`videos.${i}.title`, { required: true })}
+                />
+              </label>
+              <label className="block">
+                Video URL
+                <input
+                  className={fieldClass}
+                  required
+                  type="url"
+                  maxLength={2048}
+                  {...register(`videos.${i}.url`, {
+                    validate: (value) =>
+                      !!projectVideoSource(value ?? "") ||
+                      "Use a supported HTTPS video URL.",
+                  })}
+                />
+              </label>
+              {form.formState.errors.videos?.[i]?.url && (
+                <p role="alert">{form.formState.errors.videos[i].url?.message}</p>
+              )}
+              {artwork(
+                `videos.${i}.poster_url`,
+                "video poster",
+                videoValues?.[i]?.poster_url,
+              )}
+              {reorder(videos, i)}
+            </fieldset>
+          ))}
+          <button
+            type="button"
+            className={fieldClass}
+            disabled={videos.fields.length >= 6}
+            onClick={() => videos.append({ title: "", url: "" })}
+          >
+            + Add video ({videos.fields.length}/6)
+          </button>
+          {chapters.fields.map((field, i) => (
+            <fieldset className="space-y-2 rounded-xl border p-3" key={field.id}>
+              <legend>Chapter {i + 1}</legend>
+              <label className="block">
+                Heading
+                <input
+                  className={fieldClass}
+                  required
+                  maxLength={100}
+                  {...register(`chapters.${i}.title`, { required: true })}
+                />
+              </label>
+              <label className="block">
+                Story
+                <textarea
+                  className={fieldClass}
+                  rows={5}
+                  required
+                  maxLength={3000}
+                  {...register(`chapters.${i}.body`, { required: true })}
+                />
+              </label>
+              {artwork(
+                `chapters.${i}.image_url`,
+                "chapter image",
+                chapterValues?.[i]?.image_url,
+              )}
+              {reorder(chapters, i)}
+            </fieldset>
+          ))}
+          <button
+            type="button"
+            className={fieldClass}
+            disabled={chapters.fields.length >= 10}
+            onClick={() => chapters.append({ title: "", body: "" })}
+          >
+            + Add chapter ({chapters.fields.length}/10)
+          </button>
+        </fieldset>
         <div className="flex items-center gap-4">
           <label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" {...register("is_featured")} />
@@ -489,13 +655,17 @@ function ProjectEditPanel({
         <MediaPicker
           items={media}
           multiple={picker === "gallery"}
-          title={picker === "cover" ? "Choose cover image" : "Add gallery images"}
+          title={picker === "gallery" ? "Add gallery images" : "Choose image"}
           disabledUrls={picker === "gallery" ? gallery.map((g) => g.url) : []}
           onUpload={uploadMedia}
           onClose={() => setPicker(null)}
           onConfirm={(chosen) => {
-            if (picker === "cover") {
-              setValue("cover_url", chosen[0]?.url ?? null, { shouldDirty: true });
+            if (picker !== "gallery") {
+              setValue(
+                picker === "cover" ? "cover_url" : picker,
+                chosen[0]?.url ?? null,
+                { shouldDirty: true },
+              );
             } else {
               setValue(
                 "gallery",

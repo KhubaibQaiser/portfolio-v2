@@ -3,7 +3,10 @@ import { createWorld } from "./world";
 import { disposeScene } from "./dispose";
 
 // All listeners & GPU resources belong to this one mounted studio.
-export function mount(root, { locations, open, failed, lite }) {
+export async function mount(
+  root,
+  { signal, locations, open, failed, lite, onFocus, onPause },
+) {
   const $ = (id) => root.querySelector("#" + id);
   const gl = $("gl"),
     modal = $("modal"),
@@ -19,11 +22,27 @@ export function mount(root, { locations, open, failed, lite }) {
   });
   let model;
   try {
-    model = createWorld(renderer, lite, locations, () => {
-      dirty = true;
-    });
+    const yieldForInput = async () => {
+      if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+      else await new Promise((resolve) => setTimeout(resolve, 0));
+      signal.throwIfAborted();
+    };
+    await yieldForInput();
+    model = await createWorld(
+      renderer,
+      lite,
+      locations,
+      () => {
+        dirty = true;
+      },
+      yieldForInput,
+    );
+    await yieldForInput();
+    if (renderer.getContext().isContextLost()) throw new Error("WebGL unavailable");
   } catch (e) {
+    if (model) disposeScene(model.scene);
     renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
     throw e;
   }
   const {
@@ -81,7 +100,7 @@ export function mount(root, { locations, open, failed, lite }) {
   function stopTour() {
     clearInterval(tour);
     tour = null;
-    $("tour").textContent = "▷ Tour";
+    $("tour").textContent = "Tour";
   }
 
   function panel(key, guide) {
@@ -520,6 +539,7 @@ export function mount(root, { locations, open, failed, lite }) {
     let el = document.createElement("button");
     el.className = "hot";
     el.textContent = name;
+    el.setAttribute("aria-label", name);
     el.onclick = () => {
       stopTour();
       if (id === 12) {
@@ -531,6 +551,7 @@ export function mount(root, { locations, open, failed, lite }) {
     $("pins").append(el);
     return { el, pos: V(x, y, z), id };
   });
+  const projected = V(0, 0, 0);
   function positionPins() {
     let w = gl.clientWidth,
       h = gl.clientHeight,
@@ -549,7 +570,7 @@ export function mount(root, { locations, open, failed, lite }) {
         pos.y += 2.92;
       }
       if (id === 12) pos.copy(puck.position).y += 0.93;
-      let v = pos.clone().project(cam),
+      let v = projected.copy(pos).project(cam),
         x = ((1 + v.x) * w) / 2,
         y = ((1 - v.y) * h) / 2;
       el.hidden =
@@ -557,7 +578,7 @@ export function mount(root, { locations, open, failed, lite }) {
         y > h - 65 ||
         x < 35 ||
         x > w - 35 ||
-        used.some(([a, b]) => Math.abs(a - x) < 85 && Math.abs(b - y) < 33);
+        used.some(([a, b]) => Math.abs(a - x) < 46 && Math.abs(b - y) < 46);
       if (el.hidden) continue;
       used.push([x, y]);
       el.style.left = x + "px";
@@ -603,7 +624,7 @@ export function mount(root, { locations, open, failed, lite }) {
     raf = requestAnimationFrame(frame);
     if (
       document.hidden ||
-      root.querySelector("dialog[open]") ||
+      document.querySelector("dialog[open]") ||
       now - last < (lite ? 40 : 31)
     )
       return;
@@ -715,14 +736,10 @@ export function mount(root, { locations, open, failed, lite }) {
     el.onclick = fn;
     return el;
   }
-  const context = document.createElement("div");
-  context.className = "row";
-  context.id = "context";
-  $("cycle").before(context);
+  const context = $("context");
   function tray() {
     context.replaceChildren();
-    for (let id of ["cycle", "activity", "actions", "motion", "minus", "plus"])
-      $(id).hidden = !!current;
+    onFocus(current !== 0);
     if (current === 0) return;
     let buttons = [],
       light = { 2: 0, 4: 1, 7: 2, 8: 4, 9: 5 }[current];
@@ -774,7 +791,7 @@ export function mount(root, { locations, open, failed, lite }) {
         button("Toss ball", () => throwBall(Math.random() * 8 - 4, -5)),
         button("Return ball", recall),
       );
-    buttons.push(button("Actions", menu));
+    buttons.push(button("Room view", () => $("reset").click()));
     context.append(...buttons);
   }
   function menu() {
@@ -818,7 +835,7 @@ export function mount(root, { locations, open, failed, lite }) {
     status();
   }
   function pause() {
-    $("motion").textContent = paused ? "Resume" : "Pause";
+    onPause(paused);
     dirty = true;
   }
   $("motion").onclick = () => {
@@ -885,6 +902,7 @@ export function mount(root, { locations, open, failed, lite }) {
     go(order.shift());
     $("tour").textContent = "Stop tour";
     tour = setInterval(() => {
+      if (document.querySelector("dialog[open]")) return;
       go(order.shift());
       if (!order.length) stopTour();
     }, 3200);
@@ -1069,7 +1087,7 @@ export function mount(root, { locations, open, failed, lite }) {
     cancelAnimationFrame(raf);
     stopTour();
     observer.disconnect();
-    context.remove();
+    context.replaceChildren();
     $("pins").replaceChildren();
     for (const el of [gl, ...root.querySelectorAll(".sim button,#close")]) {
       el.onclick = null;
@@ -1084,6 +1102,7 @@ export function mount(root, { locations, open, failed, lite }) {
     disposeScene(scene);
     sun.shadow.dispose();
     renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
   }
   gl.addEventListener("webglcontextlost", lost, { signal: controller.signal });
   try {
