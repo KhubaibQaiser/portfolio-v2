@@ -593,6 +593,10 @@
 html:has(.studio .chat-panel[open]) {
   overflow: hidden;
 }
+/* A stable gutter still reserves space on systems with classic scrollbars. */
+html:has(.studio .chat-panel[open][data-expanded]) {
+  scrollbar-gutter: auto;
+}
 .studio {
   dialog.chat-panel[open] {
     --available: var(--viewport-height, 100dvh);
