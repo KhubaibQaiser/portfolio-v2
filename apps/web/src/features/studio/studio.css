@@ -165,6 +165,24 @@ html:has(.studio) {
     text-align: center;
     line-height: 1.35;
   }
+  #desk-session.in-room {
+    max-width: min(260px, calc(100% - 14px));
+    border-radius: 16px;
+    box-shadow: 0 5px 18px #08081755;
+    z-index: 2;
+  }
+  #desk-session.in-room::after {
+    content: "";
+    position: absolute;
+    left: calc(50% + var(--tip));
+    top: 100%;
+    width: 12px;
+    height: 12px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: #151528;
+    border-bottom: 1px solid #80efd635;
+    border-right: 1px solid #80efd635;
+  }
   #desk-session b {
     display: block;
     color: var(--mint);
@@ -928,6 +946,21 @@ html:has(.studio) {
   }
   .room-hint {
     text-align: center;
+  }
+  .room-hint:has(#end-action:not([hidden])) #notice {
+    display: none;
+  }
+  #action-status {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--lilac);
+  }
+  #end-action {
+    margin-left: 8px;
+    font-size: 12px;
+    min-height: 44px;
+    color: var(--mint);
+    white-space: nowrap;
   }
   .splash {
     display: inline-flex;

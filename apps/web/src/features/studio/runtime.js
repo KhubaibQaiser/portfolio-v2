@@ -8,8 +8,22 @@ import { disposeScene } from "./dispose";
 // All listeners & GPU resources belong to this one mounted studio.
 export async function mount(
   root,
-  { signal, locations, open, play, stopPour, rate, failed, lite, onFocus, onPause },
+  {
+    signal,
+    locations,
+    open,
+    play: feedback,
+    stopPour,
+    rate,
+    failed,
+    lite,
+    onFocus,
+    onPause,
+  },
 ) {
+  const play = (...args) => {
+    if (!root.hidden) feedback(...args);
+  };
   const $ = (id) => root.querySelector("#" + id);
   const gl = $("gl"),
     modal = $("modal"),
@@ -64,7 +78,6 @@ export async function mount(
     scene,
     cam,
     me,
-    guest,
     bots,
     wear,
     chair,
@@ -248,7 +261,7 @@ export async function mount(
     ball(me.body, j * 0.19, 0.453, 0.234, 0.162, 0.127, 0.324, 0x272236),
   );
   const displayClock = () => {
-    const k = auto ? step : Math.max(0, cycle.indexOf(next)),
+    const k = step,
       f = route.length ? 0 : Math.min(0.997, timeHere / stops[action][4]);
     const start = hours[k],
       end = hours[k + 1],
@@ -298,7 +311,8 @@ export async function mount(
     timeHere = 0,
     route = [],
     follow = false,
-    auto = true,
+    requested = false,
+    inspecting = false,
     raised = false,
     wave = 0;
   let lightsSaved = null;
@@ -324,15 +338,25 @@ export async function mount(
       lightUpdate();
     }
   }
+  const actionStatus = $("action-status");
+  function describeAction() {
+    if (!requested) return;
+    const label = route.length
+      ? "Heading to " + stops[next][0].toLowerCase()
+      : stops[action][6] + " · " + Math.ceil(stops[action][4] - timeHere) + "s";
+    if (actionStatus.textContent !== label) actionStatus.textContent = label;
+  }
   function status() {
     $("activity").textContent = route.length
       ? "Heading to " + stops[next][0].toLowerCase()
       : stops[action][6];
-    $("cycle").textContent = auto ? "Auto" : "Manual";
-    $("cycle").setAttribute("aria-pressed", auto);
+    $("cycle").textContent = requested ? "End action" : "Next activity";
+    actionStatus.hidden = $("end-action").hidden = !requested;
+    describeAction();
   }
   function arrive() {
     action = next;
+    if (action === "play") setTV(true);
     if (action === "work") {
       session.begin(clock, nextBot);
       nextBot = (nextBot + 2) % bots.length;
@@ -342,7 +366,7 @@ export async function mount(
       pad.scale.setScalar(1);
       pad.rotation.set(0, lounge.rotation.y, 0);
     }
-    if (action !== "coffee") play(stops[action][7]);
+    if (action !== "coffee" && action !== "play") play(stops[action][7]);
     timeHere = 0;
     route = [];
     let [, x, z, r] = stops[action];
@@ -353,17 +377,20 @@ export async function mount(
     latch.material = solid(action === "wash" ? 0xff9980 : 0x77ffe3);
     me.body.visible = action !== "wash";
     renderer.shadowMap.needsUpdate = true;
-    if (follow) go(auto && action === "wave" ? 0 : stops[action][5], false, true);
+    if (follow) go(!requested && action === "wave" ? 0 : stops[action][5], false, true);
+    else if (current) tray();
     status();
     dirty = true;
   }
   function send(id, manual = true) {
     stopPour();
+    if (action === "play" && !route.length) setTV(false);
+    inspecting = false;
     if (manual) {
-      portraitReturn = false;
       stopTour();
-      auto = false;
-      follow = false;
+      requested = true;
+      step = cycle.indexOf(id);
+      follow = true;
     }
     ambient(false);
     latch.material = solid(0x77ffe3);
@@ -409,15 +436,31 @@ export async function mount(
     else if (id === "work") walk(x, -3.1);
     else if (id !== "wave") walk(x, aisle);
     walk(x, z);
-    if (manual || follow) go(0, false, true);
+    if (follow) go(0, false, true);
     if (paused) {
       release = cafeBlend = sofaBlend = 0;
       arrive();
       pose(0);
-      if (manual) go(stops[id][5], true, true);
     }
     status();
     dirty = true;
+  }
+  // A visitor jumps to a timed stop on the same clock as the daily routine.
+  // Keep following the coffee sequence through the first sip and return to work.
+  function advanceRoutine(skip = false) {
+    const continueCoffee = !skip && (next === "coffee" || next === "sip");
+    if (requested && !continueCoffee) {
+      requested = false;
+      if (follow) go(0);
+    }
+    // Skipping a brew also skips the sip, as there's no cup to carry.
+    step = (step + (skip && next === "coffee" ? 2 : 1)) % cycle.length;
+    send(cycle[step], false);
+  }
+  function endAction() {
+    stopTour();
+    go(0);
+    advanceRoutine(true);
   }
   const padHome = pad.position.clone();
   const held = V();
@@ -444,18 +487,10 @@ export async function mount(
           Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 11));
       }
     } else {
+      const second = Math.floor(timeHere);
       timeHere += dt;
-      if (auto && timeHere >= stops[action][4]) {
-        step = (step + 1) % cycle.length;
-        send(cycle[step], false);
-      } else if (
-        !auto &&
-        (action === "coffee" || action === "sip") &&
-        timeHere >= stops[action][4]
-      ) {
-        // A visitor-triggered brew ends at the desk and stays in manual mode.
-        send(action === "coffee" ? "sip" : "work", false);
-      }
+      if (!inspecting && timeHere >= stops[action][4]) advanceRoutine();
+      else if (Math.floor(timeHere) !== second) describeAction();
     }
     const a = route.length ? "walk" : action,
       run = a === "run",
@@ -524,7 +559,7 @@ export async function mount(
       p.y += 0.199 * seated;
     }
     posture(dt, work, Math.max(sofa, seated));
-    television(gaming && grip === 1, dt, play);
+    if (!root.hidden) television(gaming && grip === 1, dt, play);
     treadmill(run, timeHere);
     let nearDoor = Math.hypot(p.x + 9.22, p.z + 3.17) < 1.45;
     glassTravel = slide(glassTravel, nearDoor && walk ? 1 : 0, dt * 3.9);
@@ -662,7 +697,6 @@ export async function mount(
       $("simtime").textContent = sim + " PKT · simulation";
     }
 
-    guest.head.rotation.z = 0.09 * Math.cos(clock * 1.44);
     earth.rotation.y = -2.18 + 0.78 * Math.sin(clock * 0.28);
     pulses.forEach(([path, dot], i) =>
       dot.position.copy(path.getPoint((clock * 0.29 + i * 0.17) % 1)),
@@ -684,7 +718,6 @@ export async function mount(
     ["Portrait", -0.15, 1.61, -0.15, 0.42, 0.085, 1.88, 1.82],
     ["Coffee break", diningSeat.x, 1.23, diningSeat.z + 0.62, 0.7, 0.31, 4.86, 3.65],
   ];
-  let portraitReturn = false;
   let paused = reduced.matches,
     current = 0,
     target,
@@ -697,14 +730,9 @@ export async function mount(
     detail = lite ? 1 : 1.55,
     lag = 0;
   function go(id, instant = false, keep = false) {
-    if (!keep) follow = false;
-    if ((id === 1 || id === 11) && current !== 1 && current !== 11) portraitReturn = auto;
-    if (id !== 1 && id !== 11 && portraitReturn) {
-      auto = true;
-      step = 0;
-      timeHere = 0;
-      portraitReturn = false;
-      status();
+    if (!keep) {
+      follow = false;
+      inspecting = id === 1 || id === 11;
     }
     if (id === 5 && current !== 5) returnBall();
     if (id !== 5) returnIn = 0;
@@ -717,15 +745,16 @@ export async function mount(
       target[4] = 0.655;
       target[5] = 25.13;
     }
-    if (id === 1 || id === 11) {
+    if (inspecting) {
+      if (action === "play" && !route.length) setTV(false);
+      requested = false;
+      step = 0;
       if (action !== "wave" || route.length) {
         next = "wave";
-        auto = false;
         seat = chairIn = cafeBlend = sofaBlend = sleepBlend = release = 0;
         arrive();
         pose(0);
       }
-      auto = false;
       status();
       wave = clock;
     }
@@ -734,9 +763,15 @@ export async function mount(
     dirty = true;
     tray();
   }
+  let width = 0,
+    height = 0;
   function resize() {
     let w = gl.clientWidth,
       h = gl.clientHeight;
+    // A hidden route reports a zero-size canvas. Keep its camera and buffers.
+    if (!w || !h || (width === w && height === h)) return;
+    width = w;
+    height = h;
     aspect = w / h;
     let d = Math.min(
       devicePixelRatio,
@@ -771,12 +806,34 @@ export async function mount(
     return { el, pos: V(x, y, z), id };
   });
   const projected = V(0, 0, 0);
+  const caption = $("desk-session");
+  const workspace = pins.find(({ id }) => id === 2).pos;
+  function positionCaption(w, h) {
+    if (caption.hidden) return;
+    const v = projected.copy(workspace).project(cam);
+    const x = ((1 + v.x) * w) / 2;
+    const y = ((1 - v.y) * h) / 2;
+    const overview = current === 0;
+    caption.classList.toggle("in-room", overview);
+    caption.style.visibility =
+      overview && (x < 0 || x > w || y < 0 || y > h) ? "hidden" : "";
+    const half = caption.offsetWidth / 2;
+    const left = overview ? T.MathUtils.clamp(x, half + 7, w - half - 7) : w / 2;
+    const top = overview ? Math.max(6, y - caption.offsetHeight - 21) : 8;
+    caption.style.left = left + "px";
+    caption.style.top = top + "px";
+    caption.style.setProperty(
+      "--tip",
+      T.MathUtils.clamp(x - left, 18 - half, half - 18) + "px",
+    );
+  }
   function positionPins() {
     let w = gl.clientWidth,
       h = gl.clientHeight,
       used = [];
+    positionCaption(w, h);
     for (let { el, pos, id } of pins) {
-      if (!labels || current !== 0 || (w < 600 && [1, 7, 9, 5].includes(id))) {
+      if (!labels || current !== 0 || (w < 600 && [1, 9, 5].includes(id))) {
         el.hidden = true;
         continue;
       }
@@ -792,7 +849,7 @@ export async function mount(
         x = ((1 + v.x) * w) / 2,
         y = ((1 - v.y) * h) / 2;
       el.hidden =
-        y < 69 ||
+        y < 24 ||
         y > h - 65 ||
         x < 35 ||
         x > w - 35 ||
@@ -843,15 +900,35 @@ export async function mount(
   function frame(now) {
     if (!running) return;
     raf = requestAnimationFrame(frame);
-    if (document.hidden || document.querySelector("dialog[open]")) {
+    if (root.hidden && now - last < 250) return;
+    if (document.hidden || (!root.hidden && document.querySelector("dialog[open]"))) {
       stopPour();
       last = now;
+      return;
+    }
+    // Advance the same simulation at low frequency behind other studio pages.
+    // Never render the hidden canvas or emit sound/haptics on those routes.
+    if (root.hidden) {
+      let remaining = Math.min((now - last) / 1000, 1);
+      last = now;
+      while (remaining > 0) {
+        const slice = Math.min(remaining, 0.08);
+        if (!paused) {
+          const delta = slice * rate.current;
+          clock += delta;
+          pose(delta);
+        }
+        if (speed.lengthSq() || rippleAge < 1 || returnIn > 0) advanceBall(slice);
+        remaining -= slice;
+      }
+      dirty = true;
       return;
     }
     if (now - last < (lite ? 40 : 31)) return;
     const elapsed = now - last,
       dt = Math.min(0.082, elapsed / 1000);
     last = now;
+    if (!state) return;
     if (!paused) {
       const simDt = dt * rate.current;
       clock += simDt;
@@ -894,11 +971,15 @@ export async function mount(
   ];
 
   function toggleTV() {
-    picture.visible = !picture.visible;
+    setTV(!picture.visible);
+  }
+  function setTV(enabled) {
+    if (picture.visible === enabled) return;
+    picture.visible = enabled;
     play("switch");
     television(action === "play" && !route.length && sofaBlend >= 0.25, 0, play);
     dirty = true;
-    tray();
+    if (current === 4) tray();
   }
   function lightUpdate() {
     const allOff = !circuits.some((c) => c.visible);
@@ -949,14 +1030,7 @@ export async function mount(
   function deskLift() {
     raised = !raised;
     play(raised ? "lift" : "lower");
-    if (action !== "work" || route.length) {
-      send("work");
-      follow = true;
-    } else {
-      auto = false;
-      follow = false;
-      status();
-    }
+    if (action !== "work" || route.length) send("work");
     if (paused) pose(0);
     renderer.shadowMap.needsUpdate = true;
     tray();
@@ -983,11 +1057,10 @@ export async function mount(
     if (current === 4)
       buttons.push(button(picture.visible ? "Turn TV off" : "Turn TV on", toggleTV));
     const act = actionsByName.find((key) => stops[key][5] === current);
-    if (act != null && current !== 1 && current !== 2)
+    if (act != null && current !== 1 && current !== 2 && !(requested && act === next))
       buttons.push(
         button(stops[act][0], () => {
           send(act);
-          follow = true;
         }),
       );
     if (current === 1 || current === 11)
@@ -1011,7 +1084,6 @@ export async function mount(
       buttons.push(
         button("Work", () => {
           send("work");
-          follow = true;
         }),
       );
     if (current === 2)
@@ -1023,7 +1095,6 @@ export async function mount(
       buttons.push(
         button("Work with AI", () => {
           send("work");
-          follow = true;
         }),
       );
     if (
@@ -1046,7 +1117,6 @@ export async function mount(
       buttons.push(
         button(stops[id][0], () => {
           send(id);
-          follow = true;
         }),
       );
     }
@@ -1066,13 +1136,14 @@ export async function mount(
         button("Return ball", returnBall),
       );
     }
+    if (requested) buttons.push(button("End action", endAction));
     buttons.push(button("Room view", () => $("reset").click()));
     context.append(...buttons);
   }
   function menu() {
     show(
       "A day in the studio",
-      '<p>Pick an action to take over. The simulated day runs from 10 AM until around 2–3 AM in Islamabad. Open Experience for live local clocks.</p><div id="places">' +
+      '<p>Choose an activity. Mini me will continue the routine when it ends. The simulated day runs from 10 AM until around 2–3 AM in Islamabad. Open Experience for live local clocks.</p><div id="places">' +
         choices(actionsByName.map((key) => stops[key][0])) +
         '</div><button id="resumeDay" class="primary">Resume auto</button><button id="watch">Follow routine</button><button id="clothes">' +
         (model.wearingKnit ? "Try hoodie" : "Try sweater") +
@@ -1081,7 +1152,6 @@ export async function mount(
     actions((i) => {
       modal.close();
       send(actionsByName[i]);
-      follow = true;
     });
     $("resumeDay").onclick = () => {
       modal.close();
@@ -1100,12 +1170,10 @@ export async function mount(
   }
   function resumeDay(track) {
     stopTour();
-    auto = true;
+    requested = inspecting = false;
     follow = track;
     paused = false;
     pause();
-    step = Math.max(0, cycle.indexOf(next));
-    timeHere = 0;
     go(track && !route.length && action !== "wave" ? stops[action][5] : 0, false, true);
     status();
   }
@@ -1120,17 +1188,7 @@ export async function mount(
     paused = !paused;
     pause();
   };
-  $("cycle").onclick = () => {
-    if (paused) {
-      resumeDay(false);
-      return;
-    }
-    if (auto) {
-      auto = false;
-      follow = false;
-      status();
-    } else resumeDay(false);
-  };
+  $("cycle").onclick = $("end-action").onclick = endAction;
   $("map").onclick = () => {
     show(
       "Studio map",
@@ -1164,12 +1222,6 @@ export async function mount(
   };
   $("hints").setAttribute("aria-pressed", true);
 
-  $("visit").onclick = () => {
-    stopTour();
-    guest.body.visible = !guest.body.visible;
-    $("visit").textContent = guest.body.visible ? "Leave" : "Join in";
-    go(0);
-  };
   $("tour").onclick = () => {
     if (tour) {
       stopTour();
@@ -1351,10 +1403,6 @@ export async function mount(
         panel("chat");
         return;
       }
-      if (o === guest.body) {
-        menu();
-        return;
-      }
       let j = bots.findIndex((a) => a.b === o);
       if (j !== -1) {
         if (action === "work" && !route.length && current !== 3) {
@@ -1373,8 +1421,8 @@ export async function mount(
         return;
       }
       if (o === consolePod) {
-        send(action === "run" && !route.length ? "wave" : "run");
-        follow = true;
+        if (action === "run" && !route.length) endAction();
+        else send("run");
         return;
       }
       if (o === tv || o === pad) {
@@ -1389,7 +1437,6 @@ export async function mount(
       }
       if (o === espresso) {
         send("coffee");
-        follow = true;
         return;
       }
       if (o === lounge && hit.point.y > 1.75 && hit.point.z > 2.7) {
@@ -1452,7 +1499,8 @@ export async function mount(
       gl.onpointercancel =
       gl.onwheel =
         null;
-    $("content").onclick = null;
+    $("content").onclick = $("end-action").onclick = null;
+    actionStatus.hidden = $("end-action").hidden = true;
     disposeScene(scene);
     sun.shadow.dispose();
     renderer.dispose();
@@ -1460,13 +1508,12 @@ export async function mount(
   }
   gl.addEventListener("webglcontextlost", lost, { signal: controller.signal });
   try {
-    $("visit").textContent = "Join in";
     pause();
     resize();
     status();
     pose(0);
     advanceBall(0);
-    render();
+    if (state) render();
     observer.observe(gl);
     raf = requestAnimationFrame(frame);
   } catch (e) {

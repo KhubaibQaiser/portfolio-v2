@@ -308,16 +308,14 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
 
   scene.background = new T.Color(0x10101e);
 
-  const skin = 0xec9c63,
-    cut = 0x231a28,
-    hair = 0x201a2a,
+  const cut = 0x231a28,
     suit = 0x5841db;
 
-  function makePerson(x, z, guest = false) {
+  function makePerson(x, z) {
     const body = group(world, x, 0, z);
     body.rotation.y = 0.43;
     let hoodie = new T.MeshStandardMaterial({
-      color: guest ? 0xe66d2e : suit,
+      color: suit,
       roughness: 0.84,
     });
     const details = group(body),
@@ -331,7 +329,7 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
       cyl(leg, j * 0.189, 0.34, 0, 0.161, 0.4, 0x272236, 0.132);
       box(leg, j * 0.2, 0.128, 0.058, 0.349, 0.195, 0.537, cream, 0.088);
       box(leg, j * 0.2, 0.074, 0.062, 0.365, 0.084, 0.556, white, 0.039);
-      box(leg, j * 0.2, 0.196, 0.022, 0.32, 0.18, 0.37, guest ? 0xe66d2e : suit, 0.083);
+      box(leg, j * 0.2, 0.196, 0.022, 0.32, 0.18, 0.37, suit, 0.083);
       for (let k = 0; k < 3; k++)
         box(
           leg,
@@ -360,7 +358,7 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
         0.014,
         cream,
       );
-    label(details, guest ? "HI" : "K", 0, 0.778, 0.362, 0.54, 0.169);
+    label(details, "K", 0, 0.778, 0.362, 0.54, 0.169);
     ball(sweater, 0, 1.054, -0.022, 0.356, 0.11, 0.302, hoodie);
     let arms = [];
     for (let j of [-1, 1]) {
@@ -369,90 +367,11 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
       arms.push(arm);
       ball(arm, 0, -0.214, 0, 0.143, 0.323, 0.157, hoodie);
       cyl(arm, 0, -0.41, 0, 0.122, 0.086, hoodie);
-      ball(arm, 0, -0.526, 0.018, 0.112, 0.131, 0.112, guest ? skin : 0xe2a075);
-      ball(arm, -0.046 * j, -0.504, 0.102, 0.066, 0.077, 0.071, guest ? skin : 0xe2a075);
+      ball(arm, 0, -0.526, 0.018, 0.112, 0.131, 0.112, 0xe2a075);
+      ball(arm, -0.046 * j, -0.504, 0.102, 0.066, 0.077, 0.071, 0xe2a075);
     }
     const head = group(body, 0, 1.603, 0.012);
-    let eyes = [];
-    if (!guest) eyes = likeness(head, { mesh, canvas, group, ball, solid, lite, V, pi });
-    else {
-      box(head, 0, 0, 0, 1.25, 1.18, 1.067, skin, 0.425);
-      for (let j of [-1, 1]) {
-        ball(head, j * 0.615, -0.04, 0, 0.119, 0.16, 0.119, skin);
-        ball(head, j * 0.684, -0.04, 0.05, 0.045, 0.09, 0.063, 0xab563d);
-        let eye = group(head, 0.245 * j, -0.023, 0.519);
-        eyes.push(eye);
-        ball(eye, 0, 0, 0, 0.088, 0.123, 0.04, 0x231121);
-        ball(eye, 0, 0.011, 0.012, 0.081, 0.104, 0.038, 0x0e0918);
-        ball(eye, -0.025, 0.055, 0.049, 0.026, 0.028, 0.012, solid(0xfff5ea));
-        ball(eye, 0.026, -0.043, 0.046, 0.01, 0.01, 0.01, solid(0xa7a4d9));
-        tube(
-          head,
-          [
-            [0.14 * j, 0.16, 0.548],
-            [0.24 * j, 0.197, 0.543],
-            [0.36 * j, 0.182, 0.519],
-          ],
-          0.032,
-          cut,
-        );
-        ball(head, 0.39 * j, -0.134, 0.475, 0.087, 0.034, 0.022, 0xd16b50);
-      }
-      ball(head, 0, -0.115, 0.543, 0.067, 0.055, 0.049, skin);
-      if (!guest) {
-        ball(head, 0, -0.375, 0.193, 0.56, 0.247, 0.345, cut);
-        for (let j of [-1, 1]) {
-          tube(
-            head,
-            [
-              [0.577 * j, 0.08, 0.184],
-              [0.55 * j, -0.198, 0.319],
-              [0.408 * j, -0.35, 0.436],
-              [0.175 * j, -0.38, 0.513],
-              [0, -0.43, 0.49],
-            ],
-            0.078,
-            cut,
-          );
-          ball(head, 0.079 * j, -0.241, 0.542, 0.112, 0.04, 0.026, cut).rotation.z =
-            -j * 0.25;
-        }
-        ball(head, 0, -0.31, 0.532, 0.154, 0.085, 0.023, skin);
-      }
-      tube(
-        head,
-        [
-          [-0.078, -0.304, 0.555],
-          [0, -0.335, 0.562],
-          [0.078, -0.304, 0.555],
-        ],
-        0.015,
-        0x6d2528,
-      );
-      box(head, 0, 0.283, -0.128, 1.326, 0.927, 1.056, hair, 0.398);
-      for (let j of [-1, 1])
-        ball(head, 0.556 * j, 0.22, 0.164, 0.099, 0.308, 0.185, hair);
-      for (let i = 0; i < 6; i++) {
-        let b = ball(
-          head,
-          -0.438 + i * 0.168,
-          0.51 + Math.sin(i * 0.66) * 0.101,
-          0.306,
-          0.259,
-          0.231,
-          0.274,
-          hair,
-        );
-        b.rotation.z = 0.55;
-      }
-      ball(head, -0.158, 0.524, 0.434, 0.475, 0.21, 0.211, hair).rotation.z = 0.287;
-      ball(head, 0.369, 0.489, 0.359, 0.282, 0.19, 0.201, hair).rotation.z = -0.37;
-      ball(head, -0.32, 0.646, 0.21, 0.383, 0.163, 0.282, hair).rotation.z = 0.22;
-    }
-    if (guest) {
-      body.scale.setScalar(0.86);
-      head.rotation.y = -0.42;
-    }
+    const eyes = likeness(head, { mesh, canvas, group, ball, solid, lite, V, pi });
     for (let leg of legs) {
       leg.position.y = 0.45;
       leg.children.forEach((o) => (o.position.y -= 0.45));
@@ -460,9 +379,7 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
     return { legs, body, arms, head, eyes, hoodie, details, sweater };
   }
   await yieldForInput();
-  const me = makePerson(-0.15, -0.15),
-    guest = makePerson(1.45, 0.18, true);
-  guest.body.visible = false;
+  const me = makePerson(-0.15, -0.15);
   await yieldForInput();
   const knit = canvas(512, 512, (ctx, w, h) => {
     ctx.fillStyle = "#dacbbe";
@@ -1159,7 +1076,6 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
     atlas,
     earth,
     me,
-    guest,
     invalidate,
   });
   // Bake static geometry once per zone, keeping interactive objects separate.
@@ -1257,8 +1173,6 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   bake(lid);
   bots.forEach(({ b, eyes, hands }) => bake(b, [...eyes, ...hands]));
   await yieldForInput();
-  bake(guest.body, [guest.head]);
-  bake(guest.head);
   bake(deskLight, [rail]);
   bake(tvLight);
   bake(picture);
@@ -1266,9 +1180,6 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   bake(rim);
   bake(puck);
   me.body.traverse((o) => {
-    o.castShadow = false;
-  });
-  guest.body.traverse((o) => {
     o.castShadow = false;
   });
 
@@ -1288,7 +1199,6 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
     scene,
     cam,
     me,
-    guest,
     bots,
     wear,
     chair,

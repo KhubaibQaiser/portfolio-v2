@@ -20,7 +20,7 @@ import poster from "./assets/room.webp";
 import compact from "./assets/compact.webp";
 import { preferLite } from "./quality";
 import { locationsFor } from "./data";
-import { AskButton, FeedbackControls, useStudio } from "./studio";
+import { AskButton, FeedbackControls, StudioTitle, useStudio } from "./studio";
 
 type Quality = "auto" | "lite" | "standard" | "off";
 type Mode = "loading" | "ready" | "basic" | "invite";
@@ -37,6 +37,7 @@ function preferredQuality() {
 export function Room() {
   const {
     data,
+    home,
     open,
     feedback: { engine },
   } = useStudio();
@@ -77,6 +78,13 @@ export function Room() {
     </div>
   );
   useEffect(() => () => window.clearTimeout(hold.current), []);
+  useEffect(() => {
+    if (home) return;
+    window.clearTimeout(hold.current);
+    tools.current?.close();
+    root.current?.querySelector<HTMLDialogElement>("#modal")?.close();
+    popover.current?.hidePopover?.();
+  }, [home]);
   const [paused, setPaused] = useState(false);
   const [focused, setFocused] = useState(false);
   function change(next: Quality) {
@@ -183,7 +191,7 @@ export function Room() {
     };
   }, [quality, open, data.roles, engine]);
   return (
-    <div className="room" ref={root} data-renderer={mode}>
+    <div className="room" hidden={!home} ref={root} data-renderer={mode}>
       <div className="spread">
         <aside>
           <div className="meta mint">
@@ -193,7 +201,7 @@ export function Room() {
               !/remote/i.test(data.location) &&
               " · Remote"}
           </div>
-          <h1>{data.title}</h1>
+          <StudioTitle />
           <p className="stats">
             {data.years} years · {data.countries} countries
           </p>
@@ -269,6 +277,10 @@ export function Room() {
                   ? "Static studio · Portfolio and chat available"
                   : ""}
             </span>
+            <span id="action-status" className="sim" hidden />
+            <button className="sim" id="end-action" hidden>
+              End action
+            </button>
             {mode === "invite" && (
               <button className="primary" onClick={() => change(preferredQuality())}>
                 Explore in 3D
@@ -281,50 +293,64 @@ export function Room() {
         <AskButton />
         <div className="row sim">
           <FeedbackControls compact />
-          <button
-            id="motion"
-            aria-label={paused ? "Resume room" : "Pause room"}
-            title={"Hold to change speed · " + speed + "×"}
-            aria-description={
-              "Current speed " + speed + "×. Hold or press the up arrow to change speed."
-            }
-            onPointerDown={(e) => {
-              if (!e.isPrimary || e.button !== 0) return;
-              held.current = false;
-              window.clearTimeout(hold.current);
-              hold.current = window.setTimeout(() => {
-                held.current = true;
-                showRates();
-              }, 480);
-            }}
-            onPointerUp={() => window.clearTimeout(hold.current)}
-            onPointerCancel={() => window.clearTimeout(hold.current)}
-            onPointerLeave={() => window.clearTimeout(hold.current)}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              window.clearTimeout(hold.current);
-              showRates();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowUp") {
+          <div className="playback" role="group" aria-label="Playback">
+            <button
+              id="motion"
+              aria-label={paused ? "Resume room" : "Pause room"}
+              title={"Hold to change speed · " + speed + "×"}
+              aria-description={
+                "Current speed " +
+                speed +
+                "×. Hold or press the up arrow to change speed."
+              }
+              onPointerDown={(e) => {
+                if (!e.isPrimary || e.button !== 0) return;
+                held.current = false;
+                window.clearTimeout(hold.current);
+                hold.current = window.setTimeout(() => {
+                  held.current = true;
+                  showRates();
+                }, 480);
+              }}
+              onPointerUp={() => window.clearTimeout(hold.current)}
+              onPointerCancel={() => window.clearTimeout(hold.current)}
+              onPointerLeave={() => window.clearTimeout(hold.current)}
+              onContextMenu={(event) => {
                 event.preventDefault();
+                window.clearTimeout(hold.current);
                 showRates();
-              }
-            }}
-            onClickCapture={(e) => {
-              if (held.current && e.detail > 0) {
-                e.preventDefault();
-                e.stopPropagation();
-                // The initiating pointer release can dismiss an auto popover.
-                requestAnimationFrame(showRates);
-              }
-              held.current = false;
-            }}
-          >
-            {speed !== 1 && <small className="rate-label">{speed}×</small>}
-            {paused ? <Play size={17} /> : <Pause size={17} />}
-          </button>
-          <div ref={popover} className="speed-pop" popover="auto">
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowUp") {
+                  event.preventDefault();
+                  showRates();
+                }
+              }}
+              onClickCapture={(e) => {
+                if (held.current && e.detail > 0) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  // The initiating pointer release can dismiss an auto popover.
+                  requestAnimationFrame(showRates);
+                }
+                held.current = false;
+              }}
+            >
+              {paused ? <Play size={17} /> : <Pause size={17} />}
+            </button>
+            <button
+              className="rate-label"
+              aria-label={`Change speed, ${speed}×`}
+              title="Change speed"
+              popoverTarget="speed-options"
+              onClick={() => {
+                if (!popover.current?.showPopover) tools.current?.showModal();
+              }}
+            >
+              {speed}×
+            </button>
+          </div>
+          <div ref={popover} id="speed-options" className="speed-pop" popover="auto">
             {rates}
           </div>
           <button
@@ -389,12 +415,9 @@ export function Room() {
             AI team
           </button>
           <button onClick={() => open("play")}>Play</button>
-          <button id="visit">Join in</button>
           <button id="tour">Tour</button>
           <button id="reset">Room view</button>
-          <button id="cycle" aria-label="Automatic routine">
-            Auto
-          </button>
+          <button id="cycle">Next activity</button>
         </div>
         <div className="row">
           <button id="minus" data-leave="" aria-label="Zoom out">

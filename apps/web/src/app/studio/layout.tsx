@@ -7,6 +7,7 @@ import {
   fetchSkills,
   fetchTestimonials,
 } from "@/lib/data";
+import { Room } from "@/features/studio/room";
 import { Studio } from "@/features/studio/studio";
 import "@/features/studio/studio.css";
 import "@/features/studio/screens.css";
@@ -29,6 +30,7 @@ export default async function StudioLayout({ children }: { children: React.React
   ]);
   return (
     <Studio
+      room={<Room />}
       data={{
         name: config.name,
         title:
