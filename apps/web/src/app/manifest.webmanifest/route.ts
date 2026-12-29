@@ -1,30 +1,31 @@
 import type { MetadataRoute } from "next";
-import { fetchAbout, fetchSiteConfig } from "@/lib/data";
+import { studioTitle } from "@/features/studio/data";
+import { fetchHero, fetchSiteConfig } from "@/lib/data";
+import small from "@/features/studio/assets/cube-192.png";
+import large from "@/features/studio/assets/cube-512.png";
 
 export const dynamic = "force-static";
+
 export const revalidate = 172800;
-
 export async function GET() {
-  const [config, about] = await Promise.all([fetchSiteConfig(), fetchAbout()]);
-
+  const [{ name, description }, hero] = await Promise.all([
+    fetchSiteConfig(),
+    fetchHero(),
+  ]);
   const manifest: MetadataRoute.Manifest = {
-    name: `${config.name} — ${config.title}`,
-    short_name: config.name.split(" ")[0] ?? config.name,
-    description: `${config.title} with ${about.years_experience}+ years of experience. ${config.description}`,
+    name: `${name} — ${studioTitle(hero.subtitle)}`,
+    short_name: name,
+    description,
     start_url: "/",
+    scope: "/",
     display: "standalone",
-    background_color: "#fafafa",
-    theme_color: "#0f1117",
-    icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
-      {
-        src: "/icon-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "maskable",
-      },
-    ],
+    background_color: "#10101e",
+    theme_color: "#10101e",
+    icons: [small, large].map(({ src, width, height }) => ({
+      src,
+      sizes: `${width}x${height}`,
+      type: "image/png",
+    })),
   };
   return Response.json(manifest, {
     headers: { "Content-Type": "application/manifest+json" },

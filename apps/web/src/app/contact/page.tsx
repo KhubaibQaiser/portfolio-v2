@@ -1,8 +1,23 @@
+import type { Metadata, ResolvingMetadata } from "next";
+import { buildPageMetadata } from "@/lib/seo";
 import { ContactSection } from "@/components/sections/contact";
 import { fetchSiteConfig } from "@/lib/data";
 import { Globe2 } from "lucide-react";
 
-export const metadata = { title: "Studio · Contact" };
+export async function generateMetadata(
+  _props: object,
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const config = await fetchSiteConfig();
+  return buildPageMetadata(parent, {
+    title: "Contact",
+    description:
+      "Contact " +
+      config.name +
+      " about a project, consulting or remote engineering opportunities.",
+    path: "/contact",
+  });
+}
 export default async function Contact() {
   const config = await fetchSiteConfig();
   return (

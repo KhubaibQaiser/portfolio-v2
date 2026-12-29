@@ -56,7 +56,7 @@ export function Catalog({ projects }: { projects: Card[] }) {
           <Link
             key={p.slug}
             className="project-card"
-            href={"/studio/projects/" + p.slug}
+            href={"/projects/" + p.slug}
             prefetch={false}
           >
             <Artwork project={p} />

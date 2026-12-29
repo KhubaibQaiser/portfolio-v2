@@ -1,4 +1,6 @@
+import { studioTitle } from "@/features/studio/data";
 import {
+  fetchHero,
   fetchAbout,
   fetchAllProjects,
   fetchExperience,
@@ -11,8 +13,9 @@ import { SKILL_CATEGORIES } from "@portfolio/shared/constants";
 export const revalidate = 172800;
 
 export async function GET() {
-  const [config, about, skills, experience, projects] = await Promise.all([
+  const [config, hero, about, skills, experience, projects] = await Promise.all([
     fetchSiteConfig(),
+    fetchHero(),
     fetchAbout(),
     fetchSkills(),
     fetchExperience(),
@@ -40,7 +43,7 @@ export async function GET() {
     )
     .join("\n\n");
 
-  const body = `# ${config.name} — ${config.title} (Full Profile)
+  const body = `# ${config.name} — ${studioTitle(hero.subtitle)} (Full Profile)
 
 ${about.bio}
 

@@ -1,4 +1,6 @@
+import { studioTitle } from "@/features/studio/data";
 import {
+  fetchHero,
   fetchAbout,
   fetchAllProjects,
   fetchExperience,
@@ -17,8 +19,9 @@ function firstSentence(text: string, maxLength = 140): string {
 }
 
 export async function GET() {
-  const [config, about, skills, experience, projects] = await Promise.all([
+  const [config, hero, about, skills, experience, projects] = await Promise.all([
     fetchSiteConfig(),
+    fetchHero(),
     fetchAbout(),
     fetchSkills(),
     fetchExperience(),
@@ -34,7 +37,7 @@ export async function GET() {
     )
     .join("\n");
 
-  const body = `# ${config.name} — ${config.title}
+  const body = `# ${config.name} — ${studioTitle(hero.subtitle)}
 
 > ${config.description}
 
@@ -43,7 +46,7 @@ export async function GET() {
 - [Home](${SITE_URL}): Background, skills, and experience overview
 - [Projects](${SITE_URL}/projects): ${projects.length}+ web, mobile, and game projects with case studies
 - [Resume](${SITE_URL}/resume): Downloadable resume
-- [Contact](${SITE_URL}/#contact): Reach out for opportunities
+- [Contact](${SITE_URL}/contact): Reach out for opportunities
 
 ## Specializations
 

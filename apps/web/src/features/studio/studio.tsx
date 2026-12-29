@@ -13,7 +13,7 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { icons } from "./icons";
 import {
   createContext,
@@ -192,8 +192,9 @@ export function Studio({
   data: StudioData;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const path = usePathname();
-  const home = path === "/studio";
+  const home = path === "/";
   // Direct visits to a resume or project should never initialize WebGL.
   const [visited, setVisited] = useState(home);
   if (home && !visited) setVisited(true);
@@ -237,6 +238,34 @@ export function Studio({
   useEffect(() => {
     dialog.current?.close();
   }, [path]);
+  // Old portfolio links used fragments, which never reach server redirects.
+  useEffect(() => {
+    if (!home) return;
+    const followFragment = () => {
+      const key = window.location.hash.slice(1);
+      switch (key) {
+        case "projects":
+        case "resume":
+        case "contact":
+          router.replace("/" + key + window.location.search);
+          break;
+        case "experience":
+        case "skills":
+        case "about":
+        case "recommendations":
+        case "chat":
+          open(key);
+          window.history.replaceState(
+            window.history.state,
+            "",
+            "/" + window.location.search,
+          );
+      }
+    };
+    followFragment();
+    window.addEventListener("hashchange", followFragment);
+    return () => window.removeEventListener("hashchange", followFragment);
+  }, [home, open, router]);
   return (
     <StudioContext value={{ home, data, open, feedback }}>
       <div
@@ -253,30 +282,24 @@ export function Studio({
         }}
       >
         <header>
-          <Link href="/studio" className="logo">
+          <Link href="/" className="logo">
             <Box size={27} aria-hidden />
             {data.name}
           </Link>
           <nav aria-label="Portfolio">
             <Link
-              href="/studio/projects"
-              aria-current={path.startsWith("/studio/projects") ? "page" : undefined}
+              href="/projects"
+              aria-current={path.startsWith("/projects") ? "page" : undefined}
             >
               Projects
             </Link>
             <button aria-haspopup="dialog" onClick={() => open("experience")}>
               Experience
             </button>
-            <Link
-              href="/studio/resume"
-              aria-current={path === "/studio/resume" ? "page" : undefined}
-            >
+            <Link href="/resume" aria-current={path === "/resume" ? "page" : undefined}>
               Resume
             </Link>
-            <Link
-              href="/studio/contact"
-              aria-current={path === "/studio/contact" ? "page" : undefined}
-            >
+            <Link href="/contact" aria-current={path === "/contact" ? "page" : undefined}>
               Contact
             </Link>
           </nav>
@@ -286,7 +309,7 @@ export function Studio({
         {!home && (
           <footer>
             <AskButton />
-            <Link href="/studio">
+            <Link href="/">
               <ArrowLeft size={16} />
               Back to studio
             </Link>

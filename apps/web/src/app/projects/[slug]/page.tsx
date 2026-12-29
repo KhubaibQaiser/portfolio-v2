@@ -1,25 +1,16 @@
 import type { Metadata, ResolvingMetadata } from "next";
-import Image from "next/image";
-import { ExternalLink } from "lucide-react";
-import { SlugViewTracker } from "@/components/analytics/slug-view-tracker";
-import { TrackedExternalLink } from "@/components/analytics/tracked-external-link";
-import { PageBreadcrumbs } from "@/components/layout/page-breadcrumbs";
-import { RelatedProjects } from "@/components/projects/related-projects";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselDots,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@portfolio/ui/carousel";
-import { GitHubIcon } from "@portfolio/ui/icons";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { fetchAllProjects, fetchProjectBySlug } from "@/lib/data";
-import { breadcrumbListJsonLd, creativeWorkJsonLd } from "@/lib/json-ld";
-import { splitPlainTextParagraphs } from "@/lib/plain-text";
-import { projectHeroImages } from "@/lib/project-hero-images";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { fetchProjectBySlug, fetchAllProjects } from "@/lib/data";
 import { pickRelatedProjects } from "@/lib/related-projects";
+import { TrackedExternalLink } from "@/components/analytics/tracked-external-link";
+import { SlugViewTracker } from "@/components/analytics/slug-view-tracker";
+import { Gallery, Still } from "@/features/studio/gallery";
+import { cardArtwork, projectStory } from "@/features/studio/project-story";
+import { projectVideoSource } from "@portfolio/shared/schemas/project-video";
+
+import { breadcrumbListJsonLd, creativeWorkJsonLd } from "@/lib/json-ld";
 import { buildPageMetadata, SITE_URL } from "@/lib/seo";
 import type { Project } from "@portfolio/shared/schemas";
 
@@ -77,145 +68,119 @@ function ProjectJsonLd({ project, slug }: { project: Project; slug: string }) {
   );
 }
 
-export default async function ProjectDetailPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function Story({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const project = await fetchProjectBySlug(slug);
-
-  if (!project) {
-    notFound();
+  const p = await fetchProjectBySlug(slug);
+  if (!p) notFound();
+  const related = pickRelatedProjects(p, await fetchAllProjects());
+  const { slides, chapters } = projectStory(p);
+  const liveVideo = p.live_url && projectVideoSource(p.live_url);
+  if (
+    liveVideo &&
+    !slides.some((s) => s.kind === "video" && s.source.src === liveVideo.src)
+  ) {
+    slides.unshift({
+      kind: "video",
+      title: p.title + " demo",
+      image: p.cover_url,
+      source: liveVideo,
+    });
   }
-
-  const related = pickRelatedProjects(project, await fetchAllProjects());
-  const heroImages = projectHeroImages(project);
-  const overviewParagraphs = splitPlainTextParagraphs(project.description);
-
+  const sources = [
+    [p.github_url, "Source", "github"],
+    [liveVideo ? null : p.live_url, "Live app", "live_demo"],
+    [p.playstore_url, "Play Store", "playstore"],
+    [p.appstore_url, "App Store", "appstore"],
+  ] as const;
+  const { highlight } = cardArtwork(p);
   return (
-    <div className="py-32">
-      <ProjectJsonLd project={project} slug={slug} />
+    <article className="screen study">
+      <ProjectJsonLd project={p} slug={slug} />
       <SlugViewTracker slug={slug} />
-      <div className="mx-auto max-w-3xl px-(--container-padding)">
-        <PageBreadcrumbs
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Projects", href: "/projects" },
-            { label: project.title },
-          ]}
-        />
-
-        <h1 className="text-h1 mt-6 font-bold tracking-tight">{project.title}</h1>
-        <p className="text-muted-foreground mt-3 text-lg leading-relaxed">
-          {project.summary}
-        </p>
-        <div className="text-muted-foreground mt-3 flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-accent font-medium">{project.role}</span>
-          <span>·</span>
-          <span className="capitalize">{project.type.replace("-", " ")}</span>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-4">
-          {project.github_url && (
-            <TrackedExternalLink
-              href={project.github_url}
-              destination="github"
-              location="project_detail"
-              className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm"
-            >
-              <GitHubIcon className="h-4 w-4" />
-              Source
-            </TrackedExternalLink>
-          )}
-          {project.live_url && (
-            <TrackedExternalLink
-              href={project.live_url}
-              destination="live_demo"
-              location="project_detail"
-              className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm"
-            >
-              <ExternalLink className="h-4 w-4" />
-              Live Demo
-            </TrackedExternalLink>
-          )}
-          {project.playstore_url && (
-            <TrackedExternalLink
-              href={project.playstore_url}
-              destination="playstore"
-              location="project_detail"
-              className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm"
-            >
-              <ExternalLink className="h-4 w-4" />
-              Play Store
-            </TrackedExternalLink>
-          )}
-          {project.appstore_url && (
-            <TrackedExternalLink
-              href={project.appstore_url}
-              destination="appstore"
-              location="project_detail"
-              className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm"
-            >
-              <ExternalLink className="h-4 w-4" />
-              App Store
-            </TrackedExternalLink>
-          )}
-        </div>
-
-        {heroImages.length > 0 && (
-          <div className="mt-8">
-            <Carousel aria-label={`${project.title} images`}>
-              <CarouselContent className="aspect-video rounded-2xl">
-                {heroImages.map((image, i) => (
-                  <CarouselItem key={image.url}>
-                    <Image
-                      src={image.url}
-                      alt={image.alt}
-                      fill
-                      priority={i === 0}
-                      sizes="(min-width: 768px) 768px, 100vw"
-                      className="object-cover"
-                    />
-                  </CarouselItem>
-                ))}
-              </CarouselContent>
-              <CarouselPrevious />
-              <CarouselNext />
-              <CarouselDots />
-            </Carousel>
-          </div>
-        )}
-
-        <section className="mt-12">
-          <h2 className="text-accent text-lg font-semibold tracking-wider uppercase">
-            Overview
-          </h2>
-          <div className="text-muted-foreground mt-3 space-y-4 leading-relaxed">
-            {overviewParagraphs.map((paragraph) => (
-              <p key={paragraph.slice(0, 48)}>{paragraph}</p>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-10">
-          <h2 className="text-accent text-lg font-semibold tracking-wider uppercase">
-            Tech Stack
-          </h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {project.tech_tags.map((t) => (
-              <span
-                key={t}
-                className="bg-accent/10 text-accent rounded-full px-3 py-1 font-mono text-sm"
+      <div className="story-links">
+        <nav aria-label="Breadcrumb">
+          <Link href="/projects">
+            <ArrowLeft size={16} />
+            Projects
+          </Link>
+        </nav>
+        {sources.map(
+          ([href, label, destination]) =>
+            href &&
+            /^https?:\/\//i.test(href) && (
+              <TrackedExternalLink
+                key={destination}
+                href={href}
+                destination={destination}
+                location="project_detail"
               >
-                {t}
-              </span>
-            ))}
-          </div>
-        </section>
-
-        <RelatedProjects projects={related} />
+                {label}
+                <ArrowUpRight size={15} />
+              </TrackedExternalLink>
+            ),
+        )}
       </div>
-    </div>
+      <div className="case-hero">
+        <div>
+          <span className="meta mint">{p.type.replace("-", " ")} / Case study</span>
+          <h1>{p.title}</h1>
+          <p>{p.summary}</p>
+        </div>
+        {slides.length ? (
+          <Gallery key={slug} slides={slides} />
+        ) : highlight ? (
+          <div className="result">
+            <b>{highlight}</b>
+            <small>Impact</small>
+          </div>
+        ) : null}
+      </div>
+      <dl className="facts">
+        <div>
+          <dt>My role</dt>
+          <dd>{p.role}</dd>
+        </div>
+        <div>
+          <dt>Tech stack</dt>
+          <dd>{p.tech_tags.join(" · ")}</dd>
+        </div>
+      </dl>
+      {chapters.filter((c) => c.title).length > 1 && (
+        <nav className="chapters" aria-label="Story chapters">
+          {chapters.map(
+            (c, i) =>
+              c.title && (
+                <a key={i} href={"#part-" + i}>
+                  {c.title}
+                </a>
+              ),
+          )}
+        </nav>
+      )}
+      {chapters.map((c, i) => (
+        <section className="chapter" key={i} id={"part-" + i}>
+          <div>
+            {c.title && <h2>{c.title}</h2>}
+            <p className="copy">{c.body}</p>
+          </div>
+          {c.image && (
+            <figure>
+              <Still {...c.image} />
+              <figcaption>{c.image.alt}</figcaption>
+            </figure>
+          )}
+        </section>
+      ))}
+      <div className="story-links">
+        <Link className="primary" href="/contact">
+          Discuss a project <ArrowUpRight size={16} />
+        </Link>
+        {related[0] && (
+          <Link href={"/projects/" + related[0].slug}>
+            Next · {related[0].title} <ArrowUpRight size={16} />
+          </Link>
+        )}
+      </div>
+    </article>
   );
 }

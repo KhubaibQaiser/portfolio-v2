@@ -176,7 +176,7 @@
   .story-links {
     gap: 4px 22px;
   }
-  .story-links a:first-child {
+  .story-links > :first-child {
     margin-right: auto;
   }
   .case-hero,

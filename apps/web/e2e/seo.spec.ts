@@ -17,6 +17,8 @@ test("sitemap lists core urls with CMS lastModified and omits analytics", async 
   const xml = await res.text();
   expect(xml).toContain("/projects/contoso-analytics");
   expect(xml).toContain("/resume");
+  expect(xml).toContain("/contact");
+  expect(xml).not.toContain("/studio");
   expect(xml).not.toContain("/analytics");
   expect(xml).toContain("2024-01-01");
   const today = new Date().toISOString().slice(0, 10);
@@ -55,4 +57,47 @@ test("project slug has breadcrumbs, related links, and og type website", async (
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
   const ogType = await page.locator('meta[property="og:type"]').getAttribute("content");
   expect(ogType).toBe("website");
+});
+
+test("preview URLs redirect once to their public equivalents with query strings", async ({
+  request,
+}) => {
+  for (const suffix of [
+    "",
+    "/projects",
+    "/projects/contoso-analytics",
+    "/contact",
+    "/resume",
+    "/manifest.webmanifest",
+    "/icon.svg",
+    "/apple-icon.png",
+  ]) {
+    const res = await request.get("/studio" + suffix + "?ref=shared", {
+      maxRedirects: 0,
+    });
+    expect(res.status()).toBe(308);
+    const url = new URL(res.headers().location!, res.url());
+    expect(url.pathname).toBe(suffix || "/");
+    expect(url.search).toBe("?ref=shared");
+  }
+});
+
+test("public pages have their own canonical URL and allow indexing", async ({
+  request,
+}) => {
+  for (const path of [
+    "/",
+    "/projects",
+    "/projects/contoso-analytics",
+    "/contact",
+    "/resume",
+  ]) {
+    const res = await request.get(path);
+    expect(res.status()).toBe(200);
+    const html = await res.text();
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+    expect(new URL(canonical!).pathname).toBe(path);
+    expect(html).toContain('name="robots" content="index, follow');
+    expect(html).not.toContain('href="/studio');
+  }
 });

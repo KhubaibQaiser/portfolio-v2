@@ -47,6 +47,25 @@ const nextConfig: NextConfig = {
       ],
     },
   ],
+  redirects: async () => [
+    { source: "/studio", destination: "/", permanent: true },
+    ...[
+      "projects",
+      "projects/:slug",
+      "resume",
+      "contact",
+      "manifest.webmanifest",
+      "icon.svg",
+      "apple-icon.png",
+    ].map((route) => ({
+      source: "/studio/" + route,
+      destination: "/" + route,
+      permanent: true,
+    })),
+    { source: "/icon", destination: "/icon.svg", permanent: true },
+    { source: "/favicon.ico", destination: "/icon.svg", permanent: true },
+    { source: "/apple-icon", destination: "/apple-icon.png", permanent: true },
+  ],
   async rewrites() {
     const isEu = ingestionHost.includes("eu.i.posthog");
     const assetsHost = isEu
