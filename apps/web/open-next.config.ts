@@ -1,5 +1,4 @@
 import type { OpenNextConfig } from "@opennextjs/aws/types/open-next";
-import { OPEN_NEXT_LAMBDA_PACKAGES } from "@portfolio/deploy/open-next-lambda-deps";
 
 /**
  * OpenNext build config for the web app. Defaults target AWS Lambda (arm64).
@@ -10,15 +9,12 @@ import { OPEN_NEXT_LAMBDA_PACKAGES } from "@portfolio/deploy/open-next-lambda-de
  * HEAD) into the S3 incremental cache, and CMS saves purge that cache prefix
  * on demand instead of using `revalidateTag` (ADR 0008).
  */
+// The deploy build adds the locked server dependencies after bundling.
 const config = {
   default: {
     override: {
       wrapper: "aws-lambda-streaming",
       queue: "direct",
-    },
-    install: {
-      packages: [...OPEN_NEXT_LAMBDA_PACKAGES],
-      arch: "arm64",
     },
   },
   dangerous: {

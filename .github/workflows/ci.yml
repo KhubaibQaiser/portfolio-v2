@@ -135,6 +135,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      - name: Verify locked Lambda dependencies
+        run: >
+          pnpm --filter @portfolio/deploy exec tsx -e '
+          import { installServerDependencies, verifyServerDependencies } from "./src/open-next-lambda-deps.ts";
+          installServerDependencies();
+          verifyServerDependencies("lambda-runtime");'
       - run: pnpm build
         env:
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
@@ -268,6 +274,11 @@ jobs:
           -c posthogEnvironment=${{ vars.NEXT_PUBLIC_POSTHOG_ENVIRONMENT }}
           -c googleDnsSiteVerification="${{ vars.GOOGLE_DNS_SITE_VERIFICATION }}"
           -c githubRepo=${{ github.repository }}
+
+      - name: Smoke test server-rendered pages
+        env:
+          DOMAIN_NAME: ${{ vars.DOMAIN_ENABLED == 'true' && vars.DOMAIN_NAME || '' }}
+        run: pnpm --filter @portfolio/deploy exec tsx src/smoke-test-pages.ts
 
       - name: Smoke test image optimizer
         run: pnpm smoke-test:images

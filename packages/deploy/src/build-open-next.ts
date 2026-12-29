@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 import { execSync } from "node:child_process";
+import {
+  installServerDependencies,
+  packageServerDependencies,
+} from "./open-next-lambda-deps.js";
 import { assertServerFunctionFits } from "./lambda-size.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +42,7 @@ const openNextApps = [
   dir: string;
 }>;
 
+installServerDependencies();
 for (const { app, filter, dir } of openNextApps) {
   const buildEnv = openNextBuildEnv(app, sharedBuildEnv);
   if (app === "web") assertWebBuildUsesDynamo(buildEnv);
@@ -48,6 +53,7 @@ for (const { app, filter, dir } of openNextApps) {
     stdio: "inherit",
     env: buildEnv,
   });
+  packageServerDependencies(dir);
   assertServerFunctionFits(app, dir);
   verifyImageRemotePatterns(dir, mediaHostname);
   console.log(`Verified image remotePatterns include ${mediaHostname} for ${filter}`);
