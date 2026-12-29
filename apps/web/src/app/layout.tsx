@@ -36,6 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     metadataBase: new URL(SITE_URL),
+    // Keep this explicit so the studio layout can supply its own install target.
+    manifest: "/manifest.webmanifest",
     title: {
       template: `%s | ${config.name}`,
       default: `${config.name} | ${config.title}`,

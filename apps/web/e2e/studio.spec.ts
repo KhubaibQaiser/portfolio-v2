@@ -173,7 +173,7 @@ test("studio routes stay unlisted and retain the assistant draft", async ({ page
     "Show me the stack",
   );
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "Résumé" }).click();
+  await page.getByRole("link", { name: "Resume" }).click();
   await expect(page.getByRole("button", { name: /Download PDF/ })).toBeVisible();
   await page.locator("header").getByText("Contact").click();
   await page.route("**/api/contact", (route) =>
@@ -200,7 +200,7 @@ test("studio navigation stays in place across routes", async ({ page }) => {
     await page.goto("/studio");
     const nav = page.getByRole("navigation", { name: "Portfolio" });
     const items = nav.locator("a,button");
-    await expect(items).toHaveText(["Projects", "Experience", "Résumé", "Contact"]);
+    await expect(items).toHaveText(["Projects", "Experience", "Resume", "Contact"]);
     await page.evaluate(() => document.fonts.ready.then(() => true));
     const positions = () =>
       items.evaluateAll((nodes) =>
@@ -210,7 +210,7 @@ test("studio navigation stays in place across routes", async ({ page }) => {
         }),
       );
     const start = await positions();
-    for (const label of ["Résumé", "Projects", "Contact"]) {
+    for (const label of ["Resume", "Projects", "Contact"]) {
       const link = nav.getByText(label, { exact: true });
       await link.click();
       await expect(link).toHaveAttribute("aria-current", "page");
@@ -427,7 +427,7 @@ test("studio navigation keeps a single scene and timed actions return to the rou
   await expect(page.getByRole("button", { name: "Resume room" })).toBeVisible();
   await expect(activity).toHaveText("Running");
   await page.locator("#motion").click();
-  await page.locator("header nav").getByText("Résumé").click();
+  await page.locator("header nav").getByText("Resume").click();
   await expect(page.locator(".room")).toBeHidden();
   await expect(activity).toHaveText("Taking a game break", { timeout: 22000 });
   await page.getByText("Back to studio").click();
@@ -437,4 +437,101 @@ test("studio navigation keeps a single scene and timed actions return to the rou
   await page.reload();
   await expect(page.getByText("Explore in 3D")).toBeVisible();
   await expect(rate).toHaveText("1×");
+});
+
+test("studio uses its own tab, home-screen and install icons", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/studio/resume");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+    "href",
+    /^\/studio\/icon\.svg/,
+  );
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+    "href",
+    /^\/studio\/apple-icon\.png/,
+  );
+  const manifest = page.locator('link[rel="manifest"]');
+  await expect(manifest).toHaveAttribute("href", "/studio/manifest.webmanifest");
+  const data = await (await request.get("/studio/manifest.webmanifest")).json();
+  expect(data.start_url).toBe("/studio");
+  expect(data.icons.map((i: { sizes: string }) => i.sizes)).toEqual([
+    "192x192",
+    "512x512",
+  ]);
+  for (const icon of data.icons) {
+    const response = await request.get(icon.src);
+    expect(response.headers()["content-type"]).toContain("image/png");
+  }
+  await page.goto("/");
+  await expect(manifest).toHaveAttribute("href", "/manifest.webmanifest");
+});
+
+test("assistant tables keep readable labels and stack on phones", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const delta = [
+    "| What | Details |",
+    "| --- | --- |",
+    "| **Core expertise** | Frontend engineering with React, TypeScript and Next.js. Focus on accessibility, performance and usable product interfaces. |",
+    "| **Key achievements** | • Built a design system.<br>• Improved the experience.<br />• Added tests. |",
+    "| **Location & availability** | Flexible overlap with distributed teams. |",
+  ].join("\n");
+  const stream =
+    [
+      { type: "start", messageId: "answer" },
+      { type: "text-start", id: "0" },
+      { type: "text-delta", id: "0", delta },
+      { type: "text-end", id: "0" },
+      { type: "finish" },
+    ]
+      .map((event) => "data: " + JSON.stringify(event) + "\n\n")
+      .join("") + "data: [DONE]\n\n";
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      contentType: "text/event-stream",
+      headers: { "x-vercel-ai-ui-message-stream": "v1" },
+      body: stream,
+    }),
+  );
+  await page.goto("/studio");
+  await page.getByRole("button", { name: "Open AI chat" }).click();
+  const question = page.getByRole("textbox", { name: "Question" });
+  await question.fill("What's your background?");
+  await question.press("Enter");
+  const table = page.locator(".chatlog table");
+  await expect(table.locator("br")).toHaveCount(2);
+  await expect(table).not.toContainText("<br");
+  for (const expanded of [false, true]) {
+    if (expanded)
+      await page.getByRole("button", { name: "Expand chat to full screen" }).click();
+    const cells = table.locator("tbody tr").first().locator("td");
+    await expect
+      .poll(() =>
+        cells.evaluateAll(([label, details]) => {
+          const a = label!.getBoundingClientRect(),
+            b = details!.getBoundingClientRect();
+          return a.width >= 130 && b.width > 2 * a.width;
+        }),
+      )
+      .toBe(true);
+  }
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 740 });
+    await expect
+      .poll(() =>
+        table
+          .locator("tbody tr")
+          .first()
+          .evaluate((row) => {
+            const [label, details] = Array.from(row.querySelectorAll("td"), (cell) =>
+              cell.getBoundingClientRect(),
+            );
+            return label!.bottom <= details!.top && row.scrollWidth <= row.clientWidth;
+          }),
+      )
+      .toBe(true);
+    await expect(page.getByRole("textbox", { name: "Question" })).toBeInViewport();
+  }
 });

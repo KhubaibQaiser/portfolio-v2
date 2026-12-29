@@ -9,7 +9,7 @@ import { TrackedExternalLink } from "@/components/analytics/tracked-external-lin
 import { getResumeData } from "@/lib/resume-data";
 
 export const metadata = {
-  title: "Studio · Résumé",
+  title: "Studio · Resume",
   alternates: { canonical: "/resume" },
 };
 export default async function Resume() {
@@ -20,7 +20,7 @@ export default async function Resume() {
       <ResumeViewTracker />
       <div className="cv-top">
         <div>
-          <span className="meta mint">Résumé / {r.name}</span>
+          <span className="meta mint">Resume / {r.name}</span>
           <StudioTitle />
         </div>
         <ResumePdfDownloadLink className="primary">

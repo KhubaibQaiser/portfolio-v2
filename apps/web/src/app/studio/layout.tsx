@@ -15,6 +15,7 @@ import "@/features/studio/screens.css";
 export const revalidate = 172800;
 export const metadata: Metadata = {
   title: "Interactive studio",
+  manifest: "/studio/manifest.webmanifest",
   robots: { index: false, follow: false },
   alternates: { canonical: "/" },
 };
