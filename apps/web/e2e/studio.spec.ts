@@ -43,6 +43,10 @@ test("studio actions and master switches work in reduced motion", async ({ page 
   await page.getByRole("button", { name: "Room controls" }).click();
   await page.locator("#actions").click();
   await page.locator("#places").getByText("Work", { exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 740 });
+  const roomBounds = await page.locator("#gl").boundingBox();
+  const controls = await page.locator("#context").boundingBox();
+  expect(controls!.y).toBeGreaterThanOrEqual(roomBounds!.y + roomBounds!.height);
   await page.getByRole("button", { name: "Raise desk" }).click();
   await expect(page.getByRole("button", { name: "Lower desk" })).toBeVisible();
   await page.getByRole("button", { name: "Room controls" }).click();
@@ -57,6 +61,10 @@ test("studio actions and master switches work in reduced motion", async ({ page 
   await page.locator("header nav").getByText("Experience").click();
   await expect(page.locator(".homeTag")).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".homeTag")).toContainText("Islamabad");
+  const map = await page.locator("#globePane").boundingBox();
+  const toolbar = page.getByRole("group", { name: "Globe controls" });
+  expect((await toolbar.boundingBox())!.y).toBeGreaterThanOrEqual(map!.y + map!.height);
+  expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.getByRole("button", { name: "Recenter" }).click();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Room controls" }).click();
@@ -172,4 +180,84 @@ test("studio routes stay unlisted and retain the assistant draft", async ({ page
   ).toBeLessThanOrEqual(360);
   await page.getByRole("link", { name: "Back to studio" }).click();
   await expect(page.locator("#poster")).toBeVisible();
+});
+
+test("studio navigation stays in place across routes", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/studio");
+    const nav = page.getByRole("navigation", { name: "Portfolio" });
+    const items = nav.locator("a,button");
+    await expect(items).toHaveText(["Projects", "Experience", "Résumé", "Contact"]);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const positions = () =>
+      items.evaluateAll((nodes) =>
+        nodes.map((el) => {
+          const { x, y } = el.getBoundingClientRect();
+          return [x, y];
+        }),
+      );
+    const start = await positions();
+    for (const label of ["Résumé", "Projects", "Contact"]) {
+      const link = nav.getByText(label, { exact: true });
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      expect(await positions()).toEqual(start);
+    }
+  }
+});
+
+test("game effects are opt-in, survive a reload and can be muted during play", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const record = (key: string) =>
+      (document.documentElement.dataset[key] = String(
+        Number(document.documentElement.dataset[key] ?? 0) + 1,
+      ));
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      record("tones");
+      start.call(this, when);
+    };
+    Object.defineProperty(navigator, "vibrate", {
+      value: (duration: number) => {
+        if (duration > 0) record("pulses");
+        return true;
+      },
+    });
+  });
+  await page.goto("/studio");
+  const play = page.locator("footer").getByText("Play", { exact: true });
+  await play.click();
+  const game = page.getByRole("dialog");
+  const sound = game.getByRole("button", { name: "Sound effects" });
+  const haptics = game.getByRole("button", { name: "Haptics" });
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await expect(haptics).toHaveAttribute("aria-pressed", "false");
+  const counts = () =>
+    page.evaluate(() => {
+      const { tones, pulses } = document.documentElement.dataset;
+      return [Number(tones ?? 0), Number(pulses ?? 0)];
+    });
+  expect(await counts()).toEqual([0, 0]);
+  await sound.click();
+  await haptics.click();
+  await page.reload();
+  await play.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await expect(haptics).toHaveAttribute("aria-pressed", "true");
+  await game.getByText("Serve", { exact: true }).click();
+  const served = await counts();
+  await expect(page.locator("#score")).toContainText("1/15");
+  const impact = await counts();
+  expect(impact[0]).toBeGreaterThan(served[0]!);
+  expect(impact[1]).toBeGreaterThan(served[1]!);
+  await sound.click();
+  await haptics.click();
+  const muted = await counts();
+  await expect(page.locator("#score")).toContainText("2 lives");
+  expect(await counts()).toEqual(muted);
 });

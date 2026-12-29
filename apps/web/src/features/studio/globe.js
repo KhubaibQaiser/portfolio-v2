@@ -2,8 +2,9 @@ import * as T from "three";
 import { geo, paintEarth } from "./earth";
 import { disposeScene } from "./dispose";
 
-export function globe(pane, locations, failed) {
-  const $ = (id) => pane.querySelector("#" + id),
+export function globe(frame, locations, failed) {
+  const $ = (id) => frame.querySelector("#" + id),
+    pane = $("globePane"),
     lite = innerWidth < 820,
     pi = Math.PI,
     V = () => new T.Vector3(),
@@ -231,17 +232,29 @@ export function globe(pane, locations, failed) {
       rows[side].push(el);
     }
     rows.forEach((items, side) => {
-      let prev = 9;
+      // Keep the focused city first when the available height is limited.
+      // Every company also remains available in the role list.
+      let space = h - 8;
+      const priority = (el) => (markers[el.i].scale.x > 1 ? 2 : el.i === 0 ? 1 : 0);
+      for (const el of [...items].sort((a, b) => priority(b) - priority(a))) {
+        const size = el.d.offsetHeight + 8;
+        if (size > space) {
+          el.d.hidden = true;
+          el.line.style.display = "none";
+        } else space -= size;
+      }
+      items = items.filter((el) => !el.d.hidden);
+      let prev = 8;
       for (let el of items) {
         let height = el.d.offsetHeight;
         el.y2 = Math.max(prev, el.y - height * 0.5);
         prev = el.y2 + height + 9;
       }
-      let bottom = h - 65;
+      let bottom = h - 8;
       for (let el of items.reverse()) {
         let { d, line, x, y } = el;
         let height = d.offsetHeight;
-        let top = Math.max(5, Math.min(el.y2, bottom - height));
+        let top = Math.min(el.y2, bottom - height);
         bottom = top - 8;
         let width = d.offsetWidth,
           xx = side ? w - width - 8 : 8,

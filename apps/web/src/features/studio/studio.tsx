@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
-import { Box, ArrowLeft, Sparkles, X } from "lucide-react";
+import { Box, ArrowLeft, Sparkles, X, Volume2, VolumeX, Vibrate } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { icons } from "./icons";
 import {
@@ -18,6 +18,7 @@ import { firstNameFromDisplayName } from "@/components/layout/site-config-provid
 import { capturePortfolioEvent } from "@/lib/analytics/capture-client";
 import { PortfolioEvents } from "@/lib/analytics/events";
 import { agents, type StudioData } from "./data";
+import { useFeedback } from "./feedback";
 import { Experience } from "./experience";
 const StudioChat = dynamic(() => import("./studio-chat"), {
   loading: () => <p>Opening assistant…</p>,
@@ -33,14 +34,50 @@ const titles = {
   play: "Neon rally",
 };
 type Panel = keyof typeof titles;
+export function FeedbackControls({ compact = false }: { compact?: boolean }) {
+  const {
+    feedback: { settings, supported, toggle },
+  } = useStudio();
+  const Speaker = settings.sound ? Volume2 : VolumeX;
+  return (
+    <>
+      {supported.sound && (
+        <button
+          className="fx-control"
+          data-feedback=""
+          aria-label="Sound effects"
+          title={settings.sound ? "Mute sound effects" : "Enable sound effects"}
+          aria-pressed={settings.sound}
+          onClick={() => toggle("sound")}
+        >
+          <Speaker size={18} aria-hidden />
+          {!compact && <span>Sound</span>}
+        </button>
+      )}
+      {!compact && supported.haptics && (
+        <button
+          className="fx-control"
+          data-feedback=""
+          aria-pressed={settings.haptics}
+          onClick={() => toggle("haptics")}
+        >
+          <Vibrate size={18} aria-hidden /> Haptics
+        </button>
+      )}
+    </>
+  );
+}
 function Arcade() {
+  const {
+    feedback: { engine },
+  } = useStudio();
   const node = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let dispose: (() => void) | undefined;
     let alive = true;
     import("./arcade")
       .then((m) => {
-        if (alive) dispose = m.playGame(node.current);
+        if (alive) dispose = m.playGame(node.current, engine.play);
       })
       .catch(() => {
         if (node.current) node.current.textContent = "Game unavailable. Reload to retry.";
@@ -49,16 +86,17 @@ function Arcade() {
       alive = false;
       dispose?.();
     };
-  }, []);
+  }, [engine]);
   return (
     <div ref={node}>
       <p>Clear 15 tiles in three lives. Drag, tap or use the arrow keys.</p>
       <canvas id="board" width="420" height="330" tabIndex={0} aria-label="Paddle game" />
       <div className="row">
-        <button id="start" className="primary">
+        <button id="start" data-feedback="" className="primary">
           Serve
         </button>
         <span id="score" role="status" />
+        <FeedbackControls />
       </div>
     </div>
   );
@@ -103,6 +141,7 @@ function Reading({ data, panel }: { data: StudioData; panel: Panel }) {
   }
 }
 type StudioContextValue = {
+  feedback: ReturnType<typeof useFeedback>;
   data: StudioData;
   open: (key: Panel, agent?: number) => void;
 };
@@ -136,6 +175,7 @@ export function Studio({
 }) {
   const path = usePathname();
   const home = path === "/studio";
+  const feedback = useFeedback(home);
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<Panel | null>(null),
     [guide, setGuide] = useState<number>();
@@ -157,23 +197,35 @@ export function Studio({
     dialog.current?.close();
   }, [path]);
   return (
-    <StudioContext value={{ data, open }}>
-      <div className="studio dark">
+    <StudioContext value={{ data, open, feedback }}>
+      <div
+        className="studio dark"
+        onClickCapture={(event) => {
+          const control = (event.target as Element).closest("button,a");
+          if (
+            home &&
+            control &&
+            event.isTrusted &&
+            !control.hasAttribute("data-feedback")
+          )
+            feedback.engine.play("tap");
+        }}
+      >
         <header>
           <Link href="/studio" className="logo">
             <Box size={27} aria-hidden />
             {data.name}
           </Link>
           <nav aria-label="Portfolio">
-            {!home && (
-              <Link
-                href="/studio/projects"
-                aria-current={path.startsWith("/studio/projects") ? "page" : undefined}
-              >
-                Projects
-              </Link>
-            )}
-            <button onClick={() => open("experience")}>Experience</button>
+            <Link
+              href="/studio/projects"
+              aria-current={path.startsWith("/studio/projects") ? "page" : undefined}
+            >
+              Projects
+            </Link>
+            <button aria-haspopup="dialog" onClick={() => open("experience")}>
+              Experience
+            </button>
             <Link
               href="/studio/resume"
               aria-current={path === "/studio/resume" ? "page" : undefined}

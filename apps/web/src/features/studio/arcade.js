@@ -1,4 +1,4 @@
-export function playGame(root) {
+export function playGame(root, play) {
   const $ = (id) => root.querySelector("#" + id);
   let c = $("board"),
     g = c.getContext("2d"),
@@ -13,12 +13,31 @@ export function playGame(root) {
     raf = 0,
     last = 0,
     keys = {};
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const colors = ["#ff94bf", "#aca0ff", "#5ffce4"];
+  const sparks = [];
+  function hit(cue, color) {
+    play(cue);
+    if (reduced.matches) return;
+    for (let i = 0; i < 8 && sparks.length < 32; i++) {
+      const angle = (i * Math.PI) / 4;
+      sparks.push({
+        x,
+        y,
+        dx: Math.cos(angle) * 75,
+        dy: Math.sin(angle) * 75,
+        color,
+        life: 0.22,
+      });
+    }
+  }
   function reset() {
     tiles = Array(15).fill(true);
     lives = 3;
     serve();
   }
   function serve() {
+    sparks.length = 0;
     x = px;
     y = 278;
     vx = 141;
@@ -35,21 +54,39 @@ export function playGame(root) {
     g.fillRect(0, 0, 420, 330);
     tiles.forEach((on, i) => {
       if (!on) return;
-      g.fillStyle = ["#ff94bf", "#aca0ff", "#5ffce4"][Math.floor(i / 5)];
+      g.fillStyle = colors[Math.floor(i / 5)];
       g.fillRect(13 + (i % 5) * 80, 22 + Math.floor(i / 5) * 28, 74, 21);
     });
     g.fillStyle = "#a4fbe1";
     g.fillRect(px - 47, 290, 94, 10);
+    if (!reduced.matches) {
+      for (const spark of sparks) {
+        g.globalAlpha = spark.life / 0.22;
+        g.fillStyle = spark.color;
+        g.fillRect(spark.x - 2, spark.y - 2, 4, 4);
+      }
+      if (run) {
+        g.fillStyle = "#ffe5ad";
+        for (let i = 1; i <= 4; i++) {
+          g.globalAlpha = 0.4 - i * 0.08;
+          g.beginPath();
+          g.arc(x - vx * i * 0.022, y - vy * i * 0.022, 7 - i, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      g.globalAlpha = 1;
+    }
     g.fillStyle = "#fff4c3";
     g.beginPath();
     g.arc(x, y, 7, 0, Math.PI * 2);
     g.fill();
-    $("score").textContent =
+    const score =
       tally() === 15
         ? "You cleared it!"
         : !lives
           ? "Game over · " + tally() + "/15"
-          : tally() + "/15 · " + lives + " lives";
+          : tally() + "/15 · " + lives + (lives === 1 ? " life" : " lives");
+    if ($("score").textContent !== score) $("score").textContent = score;
   }
   function move(v) {
     px = Math.min(371, Math.max(49, v));
@@ -62,6 +99,15 @@ export function playGame(root) {
     if (!run) return;
     let dt = Math.min(0.045, (t - last) / 1000);
     last = t;
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const spark = sparks[i];
+      spark.life -= dt;
+      if (spark.life <= 0) sparks.splice(i, 1);
+      else {
+        spark.x += spark.dx * dt;
+        spark.y += spark.dy * dt;
+      }
+    }
     move(px + ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * dt * 383);
     for (let k = 0; k < 5; k++) {
       let ox = x,
@@ -69,20 +115,24 @@ export function playGame(root) {
       x += (vx * dt) / 5;
       y += (vy * dt) / 5;
       if (x < 7 || x > 413) {
+        play("wall");
         vx *= -1;
         x = ox;
       }
       if (y < 7) {
         vy = Math.abs(vy);
         y = 7;
+        play("wall");
       }
       if (y >= 283 && oy < 283 && Math.abs(x - px) < 53) {
         vy = -Math.abs(vy);
         vx = (x - px) * 5.1;
         y = 282;
+        hit("paddle", "#a4fbe1");
       }
       if (y > 337) {
         lives--;
+        play(lives ? "miss" : "over");
         serve();
         return;
       }
@@ -94,9 +144,11 @@ export function playGame(root) {
           if (oy <= by - 7 || oy >= by + 28) vy *= -1;
           else vx *= -1;
           if (!tiles.includes(true)) {
+            play("win");
             serve();
             return;
           }
+          hit("tile", colors[Math.floor(i / 5)]);
           break;
         }
       }
@@ -123,17 +175,32 @@ export function playGame(root) {
   };
   document.addEventListener("keydown", key);
   document.addEventListener("keyup", key);
+  function pause() {
+    keys = {};
+    if (!run) return;
+    run = false;
+    cancelAnimationFrame(raf);
+    $("start").textContent = "Resume";
+    draw();
+  }
+  document.addEventListener("visibilitychange", pause);
   $("start").onclick = () => {
     if (!lives || !tiles.includes(true)) reset();
-    run = !run;
-    cancelAnimationFrame(raf);
-    $("start").textContent = run ? "Pause" : "Resume";
+    if (run) {
+      play("tap");
+      pause();
+      return;
+    }
+    play("serve");
+    run = true;
+    $("start").textContent = "Pause";
     last = performance.now();
-    if (run) raf = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(tick);
   };
   reset();
   return () => {
     cancelAnimationFrame(raf);
+    document.removeEventListener("visibilitychange", pause);
     document.removeEventListener("keydown", key);
     document.removeEventListener("keyup", key);
   };

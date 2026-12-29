@@ -5,7 +5,7 @@ import { disposeScene } from "./dispose";
 // All listeners & GPU resources belong to this one mounted studio.
 export async function mount(
   root,
-  { signal, locations, open, failed, lite, onFocus, onPause },
+  { signal, locations, open, play, failed, lite, onFocus, onPause },
 ) {
   const $ = (id) => root.querySelector("#" + id);
   const gl = $("gl"),
@@ -92,11 +92,44 @@ export async function mount(
     bathDoor,
     gym,
     puck,
-    throwBall,
+    throwBall: launch,
     bounce,
     speed,
     recall,
   } = model;
+  // Reuse a single ground ripple for landings, with no extra animation loop.
+  const ripple = new T.Mesh(
+    new T.RingGeometry(0.91, 1, 32),
+    new T.MeshBasicMaterial({ color: 0x80efd6, transparent: true, depthWrite: false }),
+  );
+  ripple.rotation.x = -pi / 2;
+  ripple.visible = false;
+  scene.add(ripple);
+  let rippleAge = 1;
+  function throwBall(...args) {
+    play("toss");
+    launch(...args);
+  }
+  let reboundDelay = 0;
+  function advanceBall(dt) {
+    const impact = bounce(dt, chairMoving, glassTravel);
+    reboundDelay -= dt;
+    if (impact > 1.1 && reboundDelay <= 0) {
+      play("bounce", Math.min(1, impact / 6));
+      reboundDelay = 0.09;
+      if (!reduced.matches && puck.position.y < 0.8) {
+        rippleAge = 0;
+        ripple.position.set(puck.position.x, 0.035, puck.position.z);
+      }
+    }
+    if (rippleAge < 1) {
+      rippleAge = reduced.matches ? 1 : Math.min(1, rippleAge + dt * 4);
+      ripple.visible = rippleAge < 1;
+      ripple.material.opacity = (1 - rippleAge) * 0.65;
+      ripple.scale.setScalar(0.28 + rippleAge * 0.5);
+      dirty = true;
+    }
+  }
   function stopTour() {
     clearInterval(tour);
     tour = null;
@@ -243,8 +276,10 @@ export async function mount(
     $("cycle").textContent = auto ? "Auto" : "Manual";
     $("cycle").setAttribute("aria-pressed", auto);
   }
+  const arrivals = ["wave", "brew", "cup", "key", "run", "key", "sleep", "water"];
   function arrive() {
     action = next;
+    play(arrivals[action]);
     timeHere = 0;
     route = [];
     let [, x, z, r] = stops[action];
@@ -384,6 +419,19 @@ export async function mount(
     }
     closedEyes.visible = asleep;
     const cheer = work && timeHere > 10 && timeHere < 11.42;
+    // Use the same phase as the legs and hands, even on slower renderers.
+    if (dt > 0) {
+      const crossed = (rate, phase = 0) =>
+        Math.floor(clock * rate + phase) !== Math.floor((clock - dt) * rate + phase);
+      if (stride && crossed((run ? 13 : 9.5) / pi)) play(run ? "run" : "step");
+      if (cheer && timeHere - dt <= 10) play("cheer");
+      if (work && !cheer && crossed(14 / pi, 0.5))
+        play("key", 0.55 + Math.random() * 0.45);
+      if (a === 1 && timeHere > 0.5 && timeHere < 5 && crossed(4)) play("drip");
+      if (a === 1 && timeHere >= 5 && timeHere - dt < 5) play("cup");
+      if (a === 7 && timeHere < 4 && crossed(1.6)) play("water");
+      if (a === 5 && crossed(1.2)) play("key");
+    }
     if (cheer) {
       me.head.rotation.x = -0.13;
       p.y += 0.138 * Math.abs(Math.sin((timeHere - 10) * pi * 1.4));
@@ -447,7 +495,7 @@ export async function mount(
     pulses.forEach(([path, dot], i) =>
       dot.position.copy(path.getPoint((clock * 0.29 + i * 0.17) % 1)),
     );
-    bounce(dt, chairMoving, glassTravel);
+    advanceBall(dt);
   }
 
   const shots = [
@@ -634,8 +682,8 @@ export async function mount(
     if (!paused) {
       clock += dt;
       pose(dt);
-    } else if (speed.lengthSq() > 0) {
-      bounce(dt, chairMoving, glassTravel);
+    } else if (speed.lengthSq() > 0 || rippleAge < 1) {
+      advanceBall(dt);
       dirty = true;
     }
     let moving = false;
@@ -682,11 +730,13 @@ export async function mount(
   function toggle(i) {
     let c = circuits[i];
     c.visible = !c.visible;
+    play("switch");
     lightUpdate();
     $("notice").textContent = lightNames[i] + (c.visible ? " on" : " off");
     tray();
   }
   function master(value) {
+    play("switch");
     circuits.forEach((c) => (c.visible = value));
     lightUpdate();
     tray();
@@ -716,6 +766,7 @@ export async function mount(
   }
   function deskLift() {
     raised = !raised;
+    play(raised ? "lift" : "lower");
     if (action !== 3 || route.length) {
       send(3);
       follow = true;
@@ -766,6 +817,7 @@ export async function mount(
           tray();
         }),
         button("Wave", () => {
+          play("wave");
           wave = clock;
           paused = false;
           pause();
@@ -995,6 +1047,7 @@ export async function mount(
     tap = null;
     let hit = query(e);
     if (!hit) return;
+    play("tap");
     for (let o = hit.object; o; o = o.parent) {
       if (o === chair) {
         if (current === 2) deskLift();

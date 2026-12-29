@@ -1,3 +1,6 @@
+html:has(.studio) {
+  scrollbar-gutter: stable;
+}
 .studio {
   * {
     box-sizing: border-box;
@@ -131,18 +134,26 @@
     font-size: 15px;
   }
   #stage {
+    display: flex;
+    flex-direction: column;
     position: relative;
     min-width: 0;
     min-height: 570px;
     overflow: hidden;
     background: radial-gradient(ellipse, #272444, #10101e 73%);
   }
+  .room-view {
+    position: relative;
+    flex: 1;
+    min-height: 205px;
+    overflow: hidden;
+  }
   .overview {
     position: absolute;
     top: 50%;
     left: 50%;
     translate: -50% -50%;
-    width: min(100%, max(800px, calc(142svh - 235px)));
+    width: min(100%, max(710px, calc(142svh - 325px)));
     aspect-ratio: 1060 / 746;
   }
   .overview .mini {
@@ -179,20 +190,20 @@
   #gl:active {
     cursor: grabbing;
   }
-  .tray {
-    position: absolute;
-    left: 12px;
-    right: 20px;
-    justify-content: center;
-    top: 16px;
+  .tray,
+  .room-hint:not([hidden]) {
+    min-height: 56px;
+    padding: 6px;
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
+    justify-content: center;
   }
-  .tray {
-    bottom: 12px;
-    top: auto;
+
+  .tray:has(#context:empty) {
+    display: none;
+  }
+  #context button {
+    min-height: 44px;
   }
   .tray button,
   .tray span {
@@ -223,6 +234,9 @@
     z-index: 1;
   }
   .hot:before {
+    transition:
+      box-shadow 0.16s,
+      scale 0.16s;
     content: "";
     width: 11px;
     height: 11px;
@@ -232,6 +246,17 @@
     box-shadow:
       0 0 0 5px #111326a6,
       0 0 18px 6px #65ffe4aa;
+  }
+  .hot:is(:focus-visible, :hover, :active)::before {
+    box-shadow:
+      0 0 0 5px #111326a6,
+      0 0 0 7px #80efd6a1,
+      0 0 18px 6px #65ffe4aa;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hot:active::before {
+      scale: 1.45;
+    }
   }
   .hot:hover,
   .hot:focus-visible {
@@ -301,9 +326,11 @@
   }
   #places {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   #places button {
+    padding-inline: 6px;
+    overflow-wrap: anywhere;
     min-height: 46px;
   }
   .ask {
@@ -402,11 +429,7 @@
       max-width: 46ch;
       margin: 6px 0 10px;
     }
-    .tray {
-      left: 5px;
-      right: 5px;
-      gap: 4px;
-    }
+
     .tray button,
     .tray span {
       font-size: 12px;
@@ -443,11 +466,11 @@
     }
   }
   @media (max-width: 400px) {
-    .tray {
-      gap: 3px;
-    }
     .tray button {
       padding: 8px 7px;
+    }
+    .room footer {
+      padding-inline: 9px;
     }
     header {
       padding: 10px;
@@ -470,6 +493,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1.32fr) minmax(320px, 1fr);
     gap: 22px;
+  }
+  .mapFrame {
+    min-width: 0;
+    align-self: start;
   }
   #globePane {
     position: relative;
@@ -512,6 +539,7 @@
     border-radius: 10px;
     padding: 6px;
     max-width: 40%;
+    overflow-wrap: anywhere;
     box-shadow: 0 6px 20px #03061550;
   }
   .mapTag b {
@@ -523,6 +551,7 @@
     pointer-events: auto;
   }
   .mapTag button {
+    max-width: 100%;
     display: block;
     margin: 2px 0 0;
     font-size: 12px;
@@ -533,23 +562,25 @@
     color: #142031;
     background: #88eed5;
   }
-  .mapTools,
-  .mapHint {
-    position: absolute;
-    left: 0;
-    right: 0;
+  .mapTools {
     display: flex;
     justify-content: center;
-    align-items: center;
-    bottom: 21px;
+    flex-wrap: wrap;
+    margin: 10px 0 6px;
+    gap: 5px;
   }
   .mapTools button {
     background: #252742;
-    padding: 6px 10px;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 8px;
     font-size: 13px;
   }
+  .mapTools #rotate {
+    min-width: 80px;
+  }
   .mapHint {
-    bottom: 5px;
+    text-align: center;
     color: #aaaec8;
     font-size: 11px;
     pointer-events: none;
@@ -812,6 +843,9 @@
     background: none;
     min-height: 44px;
   }
+  header nav :is(a, button):is(:hover, :active) {
+    transform: none;
+  }
   header .logo svg,
   header nav [aria-current],
   header nav :is(a, button):hover,
@@ -858,10 +892,6 @@
     filter: brightness(1.09);
   }
   .room-hint {
-    position: absolute;
-    bottom: 10px;
-    left: 0;
-    right: 0;
     text-align: center;
   }
   .splash {
@@ -891,6 +921,22 @@
   }
   .tool-grid button {
     min-height: 44px;
+  }
+  .fx-settings:not(:empty) {
+    margin-top: 12px;
+  }
+  .fx-control {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+  footer .fx-control {
+    width: 44px;
+    flex-shrink: 0;
+  }
+  .fx-control[aria-pressed="true"] {
+    color: var(--mint);
+    background: #80efd614;
+    border-color: #80efd660;
   }
   .tools #activity {
     color: var(--mint);
@@ -932,10 +978,7 @@
       height: clamp(310px, 46svh, 530px);
     }
     .overview {
-      width: min(100%, max(430px, 64svh), 740px);
-    }
-    .room-hint {
-      bottom: 4px;
+      width: min(100%, clamp(350px, calc(65svh - 90px), 660px));
     }
   }
   @media (max-width: 580px) {
@@ -944,6 +987,7 @@
       padding-block: 5px;
     }
     header nav {
+      gap: 6px;
       width: 100%;
       justify-content: space-between;
     }
@@ -1004,9 +1048,7 @@
       position: static;
       margin-bottom: 9px;
     }
-    .tray {
-      bottom: 6px;
-    }
+
     #context button {
       padding: 8px 6px;
     }
