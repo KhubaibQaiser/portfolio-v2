@@ -1,14 +1,14 @@
-# Studio preview
+# Public studio
 
-The preview runs at `/studio` in the public Next.js app. Anyone with the URL can open it. The sitemap and main navigation omit it, its robots metadata requests no indexing, and the canonical URL stays at `/`. Only public CMS data belongs here.
+The public Next.js app serves the interactive studio at `/`. Each page is indexable and has its own canonical URL. The former `/studio` preview URLs permanently redirect to the equivalent public paths. Only public CMS data belongs here.
 
 ## Local review
 
-Run `DATA_BACKEND=fixture SEED_SOURCE=committed AUTH_MODE=dev MEDIA_PUBLIC_BASE_URL=https://cdn.example.com pnpm --filter @portfolio/web dev`, then open `/studio`. Committed data uses a demo identity. The miniature, home base, working hours and fallback AI product headline are specific to Khubaib. Published experience controls the company list. A role without a recognized city is still available in the timeline and company list. Add known city coordinates and a time zone in `apps/web/src/features/studio/data.ts` when adding a new location.
+Run `DATA_BACKEND=fixture SEED_SOURCE=committed AUTH_MODE=dev MEDIA_PUBLIC_BASE_URL=https://cdn.example.com pnpm --filter @portfolio/web dev`, then open `/`. Committed data uses a demo identity. The miniature, home base, working hours and fallback AI product headline are specific to Khubaib. Published experience controls the company list. A role without a recognized city is still available in the timeline and company list. Add known city coordinates and a time zone in `apps/web/src/features/studio/data.ts` when adding a new location.
 
-## Phase 2 routes and interaction
+## Routes and interaction
 
-The unlisted layout serves `/studio`, `/studio/projects`, `/studio/projects/[slug]`, `/studio/resume` and `/studio/contact`. All routes share the portfolio assistant and the Experience dialog. A draft question survives navigation within the layout. Résumé uses the existing public résumé loader and PDF service. Contact uses the existing form, validation and Turnstile configuration. The main site URLs stay unchanged.
+The shared layout serves `/`, `/projects`, `/projects/[slug]`, `/resume` and `/contact`. All routes share the portfolio assistant and the Experience dialog. A draft question survives navigation within the layout. Résumé uses the existing public résumé loader and PDF service. Contact uses the existing form, validation and Turnstile configuration. Legacy homepage fragments open the matching page or panel after hydration.
 
 The room renders a poster immediately. On capable devices the 3D scene loads automatically. Screen width affects the camera and poster size. Automatic rendering uses Lite for a single reported logical processor, at most 2 GB of reported memory, or at most 4 GB together with four or fewer logical processors. Otherwise the room starts at full detail. Slow frames can lower the rendering resolution without restarting the scene. The Lite toggle saves the visitor’s choice locally. Data saver, 2G, reduced motion or a major WebGL performance caveat leave 3D opt-in. With reduced motion, manual entry starts paused. Without WebGL the poster still opens chat, the AI team, experience and the game. Selecting a glowing dot reveals contextual actions. Room controls contains the map, routine, lights, game, camera and quality settings. Exit 3D releases scene resources. Opening Experience can load Three.js separately for the globe. The four desktop companions offer prompts for the same portfolio assistant. Read aloud uses browser speech synthesis when available. Expand chat fills the visible viewport and keeps the conversation and composer mounted.
 
@@ -28,10 +28,10 @@ The gallery starts with videos and continues with the cover, gallery images and 
 
 The original GymOS entry is matched by slug and repository URL. Its default video is the [walkthrough](https://youtu.be/3KDY6SXwLZM). The poster and four diagrams under `apps/web/src/features/studio/assets/gymos` come from the walkthrough and [project README](https://github.com/KhubaibQaiser/fitness-app). The diagram associations use the existing paragraph headings. CMS video and chapter arrays override these defaults independently, including when those arrays are explicitly cleared.
 
-The preview uses the public data loaders and the existing cache purge described in [ADR 0008](adr/0008-on-demand-content-invalidation.md). No new persistence, model credentials or AWS resources are required. The icon files carry the LobeHub MIT license in the assets folder. Land geometry is simplified from public domain Natural Earth data. Both preview images are renders of the scene.
+The studio uses the public data loaders and the existing cache purge described in [ADR 0008](adr/0008-on-demand-content-invalidation.md). No new persistence, model credentials or AWS resources are required. The icon files carry the LobeHub MIT license in the assets folder. Land geometry is simplified from public domain Natural Earth data. Both preview images are renders of the scene.
 
 ## Release
 
 1. Run the repository checks and Playwright suite. Verify a production build on desktop and mobile, including WebGL loss, keyboard controls, a company detail, chat, contact and the résumé. Check frame pacing after entering the world separately from page load.
-2. After review and CI, merging the preview to main uses the existing AWS deployment. Verify the published data, Islamabad marker, CDN assets, assistant, contact and current homepage on the deployed site. Check a physical lower-end phone before promoting the preview.
-3. Keep the homepage unchanged until sign-off. In a separate change, promote the studio to the indexable root, keep existing project and résumé URLs, update the site frame and metadata, and run the existing homepage Lighthouse gates. Roll back by reverting that promotion through the same pipeline. A preview-only problem can be rolled back by reverting the preview change.
+2. After CI, merging to main uses the existing AWS deployment. Verify the live homepage, project pages, resume, contact, icons, canonical URLs, sitemap and preview redirects. Confirm the published data, Islamabad marker and assistant.
+3. To roll back the launch, revert the promotion commit through the same pipeline. The previous version serves the classic homepage and the studio preview independently.

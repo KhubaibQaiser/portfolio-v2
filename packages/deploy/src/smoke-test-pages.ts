@@ -9,21 +9,33 @@ const site = domain
       "SiteUrl",
       process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION,
     );
-const urls = [new URL("/", site), new URL("/studio", site)];
+const urls = ["/", "/projects", "/resume", "/contact"].map((path) => new URL(path, site));
 if (domain) urls.push(new URL(`https://admin.${domain}/`));
 
 // A Lambda import failure behind CloudFront can return HTTP 200 with a JSON body.
 for (const url of urls) {
   const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
   const type = response.headers.get("content-type") ?? "";
+  const html = await response.text();
   if (
     response.status !== 200 ||
     !type.startsWith("text/html") ||
-    !/<html[\s>]/i.test(await response.text())
+    !/<html[\s>]/i.test(html)
   ) {
     throw new Error(
       `Expected an HTML page at ${url}, received HTTP ${response.status} (${type})`,
     );
+  }
+  if (url.origin === new URL(site).origin) {
+    if (
+      !html.includes('aria-label="Portfolio"') ||
+      /<meta name="robots" content="[^"]*noindex/i.test(html)
+    ) {
+      throw new Error("Expected the indexable studio layout at " + url);
+    }
+    if (url.pathname === "/" && !html.includes('aria-label="Interactive home studio"')) {
+      throw new Error("Studio room missing from the homepage");
+    }
   }
   console.log(`Verified HTML at ${url}`);
 }

@@ -1,4 +1,9 @@
 import type { Experience, Skill, Testimonial, About } from "@portfolio/shared/schemas";
+export function studioTitle(subtitles: string[]) {
+  return (
+    subtitles.find((t) => /AI product engineer/i.test(t)) ?? "Senior AI Product Engineer"
+  );
+}
 export type Job = Pick<
   Experience,
   | "id"

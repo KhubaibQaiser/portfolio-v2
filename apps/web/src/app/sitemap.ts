@@ -40,6 +40,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.8,
     },
+    {
+      url: SITE_URL + "/contact",
+      lastModified: new Date(siteConfig.updated_at),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
     ...projectEntries,
     // /analytics intentionally omitted — it's noindex (see analytics/page.tsx)
     // until it has real data instead of placeholder stats.

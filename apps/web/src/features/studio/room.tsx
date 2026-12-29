@@ -206,11 +206,11 @@ export function Room() {
             {data.years} years · {data.countries} countries
           </p>
           <p>{data.intro}</p>
-          <Link className="primary" href="/studio/projects">
+          <Link className="primary" href="/projects">
             View projects <ArrowUpRight size={18} />
           </Link>
           <noscript>
-            <Link href="/#experience">Experience</Link>
+            <Link href="/resume">Experience</Link>
           </noscript>
         </aside>
         <section id="stage" aria-label="Interactive home studio">

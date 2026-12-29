@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
-import { ProjectsGrid } from "@/components/sections/projects-grid";
-import { PageBreadcrumbs } from "@/components/layout/page-breadcrumbs";
+import { Catalog } from "@/features/studio/catalog";
+import { cardArtwork } from "@/features/studio/project-story";
+
 import { fetchAllProjects, fetchSiteConfig } from "@/lib/data";
 import { itemListJsonLd } from "@/lib/json-ld";
 import { buildPageMetadata, SITE_URL } from "@/lib/seo";
@@ -29,20 +30,22 @@ export default async function ProjectsPage() {
   });
 
   return (
-    <div className="py-32">
+    <div className="screen catalog">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(listSchema) }}
       />
-      <div className="max-w-container mx-auto px-(--container-padding)">
-        <PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "Projects" }]} />
-        <h1 className="text-h1 mt-6 font-bold tracking-tight">All Projects</h1>
-        <p className="text-body-lg text-muted-foreground mt-3 max-w-xl">
-          A collection of projects I&apos;ve built throughout my career — from serverless
-          cloud systems to educational games.
-        </p>
-      </div>
-      <ProjectsGrid projects={projects} />
+      <h1>Projects</h1>
+      <Catalog
+        projects={projects.map((p) => ({
+          slug: p.slug,
+          title: p.title,
+          role: p.role,
+          type: p.type,
+          summary: p.summary,
+          ...cardArtwork(p),
+        }))}
+      />
     </div>
   );
 }

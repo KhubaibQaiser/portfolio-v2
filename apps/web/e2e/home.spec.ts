@@ -21,7 +21,7 @@ test("chat launcher opens the dialog", async ({ page }) => {
     .toBe(true);
   await launcher.dispatchEvent("click");
   await expect(page.getByRole("dialog", { name: `Ask ${chatFirstName}` })).toBeVisible();
-  await expect(page.getByText(/Ask me anything about my experience/i)).toBeVisible();
+  await expect(page.getByText(/AI assistant about projects, experience/i)).toBeVisible();
 });
 
 test("resume page renders identity and the PDF download control", async ({ page }) => {
@@ -33,7 +33,8 @@ test("resume page renders identity and the PDF download control", async ({ page 
 test("contact form blocks an empty submit with native required fields", async ({
   page,
 }) => {
-  await page.goto("/#contact");
+  await page.goto("/?ref=legacy#contact");
+  await expect(page).toHaveURL(/\/contact\?ref=legacy$/);
   const contact = page.getByRole("region", { name: "Contact" });
   await expect(contact).toBeVisible();
   await contact.getByRole("button", { name: "Send Message" }).click();
@@ -43,4 +44,15 @@ test("contact form blocks an empty submit with native required fields", async ({
   expect(nameMissing).toBe(true);
   await expect(contact.getByText(/Message sent/i)).toHaveCount(0);
   await expect(contact.getByText(/Failed to send/i)).toHaveCount(0);
+});
+
+test("legacy experience links open the public timeline dialog", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#experience");
+  const dialog = page.getByRole("dialog", { name: "Experience" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Timeline" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
 });

@@ -1,16 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { siteConfigFixture } from "@portfolio/data/fixtures";
 
-test("studio is unlisted, with working portfolio and chat when WebGL is unavailable", async ({
+test("studio is indexable, with working portfolio and chat when WebGL is unavailable", async ({
   page,
 }) => {
   await page.addInitScript(() =>
     Object.defineProperty(window, "WebGL2RenderingContext", { value: undefined }),
   );
-  await page.goto("/studio");
+  await page.goto("/");
   await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute(
     "content",
-    /noindex/,
+    /^index, follow/,
   );
   await expect(page.locator(".room")).toHaveAttribute("data-renderer", "basic");
   await expect(page.locator(".logo")).toContainText(siteConfigFixture.name);
@@ -34,7 +34,7 @@ test("studio is unlisted, with working portfolio and chat when WebGL is unavaila
 
 test("studio actions and master switches work in reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/studio");
+  await page.goto("/");
   const renderer = page.locator(".room");
   await page.getByRole("button", { name: "Explore in 3D" }).click();
   await expect(renderer).toHaveAttribute("data-renderer", "ready", {
@@ -98,7 +98,7 @@ test("capable phones start at full detail and can release WebGL", async ({ page 
     });
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/studio");
+  await page.goto("/");
   const renderer = page.locator(".room");
   await expect(renderer).toHaveAttribute("data-renderer", "ready", { timeout: 20000 });
   await expect(page.locator("#poster")).toBeHidden();
@@ -132,7 +132,7 @@ test("a major WebGL performance caveat offers manual entry", async ({ page }) =>
       },
     });
   });
-  await page.goto("/studio");
+  await page.goto("/");
   await expect(page.locator(".room")).toHaveAttribute("data-renderer", "invite");
   await page.getByRole("button", { name: "Explore in 3D" }).click();
   await expect(page.locator(".room")).toHaveAttribute("data-renderer", "ready", {
@@ -148,15 +148,15 @@ test("data saver keeps the 3D bundle optional", async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "connection", { value: { saveData: true } }),
   );
-  await page.goto("/studio");
+  await page.goto("/");
   await expect(page.locator(".room")).toHaveAttribute("data-renderer", "invite");
   await expect(page.locator("#poster")).toBeVisible();
 });
 
-test("studio routes stay unlisted and retain the assistant draft", async ({ page }) => {
+test("studio routes are indexable and retain the assistant draft", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/studio");
+  await page.goto("/");
   await page.getByRole("button", { name: "Open AI chat" }).click();
   await page.getByRole("textbox", { name: "Question" }).fill("Show me the stack");
   await page.keyboard.press("Escape");
@@ -166,7 +166,7 @@ test("studio routes stay unlisted and retain the assistant draft", async ({ page
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute(
     "content",
-    /noindex/,
+    /^index, follow/,
   );
   await page.getByRole("button", { name: "Open AI chat" }).click();
   await expect(page.getByRole("textbox", { name: "Question" })).toHaveValue(
@@ -197,7 +197,7 @@ test("studio navigation stays in place across routes", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/studio");
+    await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Portfolio" });
     const items = nav.locator("a,button");
     await expect(items).toHaveText(["Projects", "Experience", "Resume", "Contact"]);
@@ -246,7 +246,7 @@ test("game effects are opt-in, survive a reload and can be muted during play", a
       },
     });
   });
-  await page.goto("/studio");
+  await page.goto("/");
   const play = page.locator("footer").getByText("Play", { exact: true });
   await play.click();
   const game = page.getByRole("dialog");
@@ -291,7 +291,7 @@ test("full-screen chat keeps the thread and draft with a reachable composer", as
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/studio");
+  await page.goto("/");
   await page.getByRole("button", { name: "Open AI chat" }).click();
   const chat = page.getByRole("dialog");
   const question = chat.getByRole("textbox", { name: "Question" });
@@ -325,7 +325,7 @@ test("room speed, desk decisions and basketball work with the routine paused", a
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/studio");
+  await page.goto("/");
   await page.getByRole("button", { name: "Explore in 3D" }).click();
   const motion = page.getByRole("button", { name: "Resume room" });
   await expect(motion).toBeVisible({ timeout: 20000 });
@@ -401,7 +401,7 @@ test("studio navigation keeps a single scene and timed actions return to the rou
   test.setTimeout(60000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 428, height: 926 });
-  await page.goto("/studio/resume");
+  await page.goto("/resume");
   const title = await page.getByRole("heading", { level: 1 }).innerText();
   await expect(page.locator("#gl")).toHaveCount(0);
   await page.getByText("Back to studio").click();
@@ -443,19 +443,16 @@ test("studio uses its own tab, home-screen and install icons", async ({
   page,
   request,
 }) => {
-  await page.goto("/studio/resume");
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
-    "href",
-    /^\/studio\/icon\.svg/,
-  );
+  await page.goto("/resume");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^\/icon\.svg/);
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
     "href",
-    /^\/studio\/apple-icon\.png/,
+    /^\/apple-icon\.png/,
   );
   const manifest = page.locator('link[rel="manifest"]');
-  await expect(manifest).toHaveAttribute("href", "/studio/manifest.webmanifest");
-  const data = await (await request.get("/studio/manifest.webmanifest")).json();
-  expect(data.start_url).toBe("/studio");
+  await expect(manifest).toHaveAttribute("href", "/manifest.webmanifest");
+  const data = await (await request.get("/manifest.webmanifest")).json();
+  expect(data.start_url).toBe("/");
   expect(data.icons.map((i: { sizes: string }) => i.sizes)).toEqual([
     "192x192",
     "512x512",
@@ -495,7 +492,7 @@ test("assistant tables keep readable labels and stack on phones", async ({ page 
       body: stream,
     }),
   );
-  await page.goto("/studio");
+  await page.goto("/");
   await page.getByRole("button", { name: "Open AI chat" }).click();
   const question = page.getByRole("textbox", { name: "Question" });
   await question.fill("What's your background?");
