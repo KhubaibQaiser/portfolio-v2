@@ -88,39 +88,41 @@ export function Experience({ data }: { data: StudioData }) {
             {companies}
           </div>
         ) : (
-          <div id="globePane" ref={pane}>
-            <canvas aria-label="Drag to rotate the globe. Select a company to explore its role." />
-            <svg id="lines" aria-hidden="true">
-              {locations.map((c) => (
-                <path key={c.label} />
-              ))}
-            </svg>
-            <div id="sites">
-              {locations.map((place, j) => (
-                <div
-                  className={"mapTag " + (j === 0 ? "homeTag" : "")}
-                  hidden
-                  key={place.label}
-                >
-                  <b>
-                    {j === 0 ? "⌖ Home · " : ""}
-                    {place.label}
-                  </b>
-                  {data.roles.map((r, i) =>
-                    cityFor(r.location) === place ? (
-                      <button
-                        key={r.id}
-                        onClick={() => choose(i)}
-                        aria-pressed={job === i}
-                      >
-                        {r.company}
-                      </button>
-                    ) : null,
-                  )}
-                </div>
-              ))}
+          <div className="mapFrame" ref={pane}>
+            <div id="globePane">
+              <canvas aria-label="Drag to rotate the globe. Select a company to explore its role." />
+              <svg id="lines" aria-hidden="true">
+                {locations.map((c) => (
+                  <path key={c.label} />
+                ))}
+              </svg>
+              <div id="sites">
+                {locations.map((place, j) => (
+                  <div
+                    className={"mapTag " + (j === 0 ? "homeTag" : "")}
+                    hidden
+                    key={place.label}
+                  >
+                    <b>
+                      {j === 0 ? "⌖ Home · " : ""}
+                      {place.label}
+                    </b>
+                    {data.roles.map((r, i) =>
+                      cityFor(r.location) === place ? (
+                        <button
+                          key={r.id}
+                          onClick={() => choose(i)}
+                          aria-pressed={job === i}
+                        >
+                          {r.company}
+                        </button>
+                      ) : null,
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="mapTools">
+            <div className="mapTools" role="group" aria-label="Globe controls">
               <button id="zout" aria-label="Zoom globe out">
                 −
               </button>

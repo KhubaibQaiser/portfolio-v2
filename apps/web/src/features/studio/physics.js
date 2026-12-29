@@ -144,11 +144,13 @@ export function basketball({
     speed.set(dx, up, dz);
     invalidate();
   }
+  let impact = 0;
   function impulse(p, depth, normal, loss = 0.64) {
     if (depth <= 0) return;
     p.addScaledVector(normal, depth + 0.00001);
     let v = speed.dot(normal);
     if (v < 0) {
+      impact = Math.max(impact, -v);
       speed.addScaledVector(normal, -v * (1 + (v < -0.56 ? loss : 0)));
       if (normal.y > 0.79) {
         let friction = Math.max(
@@ -194,6 +196,7 @@ export function basketball({
     impulse(p, radius - length, nrm.multiplyScalar(1 / length).applyQuaternion(s.q));
   }
   function bounce(dt, chairMoving, glassTravel) {
+    impact = 0;
     let p = puck.position;
     if (
       speed.lengthSq() > 0 ||
@@ -232,6 +235,7 @@ export function basketball({
     drop.position.set(p.x, 0.019, p.z);
     drop.visible = p.y > 0 && Math.abs(p.x) < 10.45 && Math.abs(p.z) < 7.2;
     drop.scale.setScalar(0.7 + p.y * 0.25);
+    return impact;
   }
 
   return { puck, speed, recall, throwBall, bounce };

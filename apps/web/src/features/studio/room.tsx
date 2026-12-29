@@ -19,7 +19,7 @@ import { PortfolioEvents } from "@/lib/analytics/events";
 import poster from "./assets/room.webp";
 import compact from "./assets/compact.webp";
 import { locationsFor } from "./data";
-import { AskButton, useStudio } from "./studio";
+import { AskButton, FeedbackControls, useStudio } from "./studio";
 
 type Quality = "auto" | "lite" | "standard" | "off";
 type Mode = "loading" | "ready" | "basic" | "invite";
@@ -28,7 +28,11 @@ function preferLite() {
 }
 
 export function Room() {
-  const { data, open } = useStudio();
+  const {
+    data,
+    open,
+    feedback: { engine },
+  } = useStudio();
   const root = useRef<HTMLDivElement>(null);
   const tools = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<Mode>("loading");
@@ -97,6 +101,7 @@ export function Room() {
         pending = null;
         dispose = await mount(el, {
           signal: controller.signal,
+          play: engine.play,
           lite: light,
           failed,
           open,
@@ -135,7 +140,7 @@ export function Room() {
       cancelAnimationFrame(frame);
       dispose?.();
     };
-  }, [quality, open, data.roles]);
+  }, [quality, open, data.roles, engine]);
   return (
     <div className="room" ref={root} data-renderer={mode}>
       <div className="spread">
@@ -160,45 +165,51 @@ export function Room() {
           </noscript>
         </aside>
         <section id="stage" aria-label="Interactive home studio">
-          <div className="overview" hidden={mode === "ready"}>
-            <picture>
-              <source media="(max-width: 820px)" srcSet={compact.src} />
-              <Image
-                id="poster"
-                alt="A miniature home office with a gym, workspace and globe"
-                src={poster}
-                unoptimized
-                fetchPriority="high"
-                loading="eager"
-              />
-            </picture>
-            <button
-              aria-label="AI team"
-              className="hot desk"
-              onClick={() => open("guides")}
-            >
-              AI team
-            </button>
-            <button aria-label="Ask AI" className="hot mini" onClick={() => open("chat")}>
-              Ask AI
-            </button>
-            <button
-              aria-label="Experience"
-              className="hot globe"
-              onClick={() => open("experience")}
-            >
-              Experience
-            </button>
-            <button aria-label="Play" className="hot tv" onClick={() => open("play")}>
-              Play
-            </button>
+          <div className="room-view">
+            <div className="overview" hidden={mode === "ready"}>
+              <picture>
+                <source media="(max-width: 820px)" srcSet={compact.src} />
+                <Image
+                  id="poster"
+                  alt="A miniature home office with a gym, workspace and globe"
+                  src={poster}
+                  unoptimized
+                  fetchPriority="high"
+                  loading="eager"
+                />
+              </picture>
+              <button
+                aria-label="AI team"
+                className="hot desk"
+                onClick={() => open("guides")}
+              >
+                AI team
+              </button>
+              <button
+                aria-label="Ask AI"
+                className="hot mini"
+                onClick={() => open("chat")}
+              >
+                Ask AI
+              </button>
+              <button
+                aria-label="Experience"
+                className="hot globe"
+                onClick={() => open("experience")}
+              >
+                Experience
+              </button>
+              <button aria-label="Play" className="hot tv" onClick={() => open("play")}>
+                Play
+              </button>
+            </div>
+            <canvas
+              key={quality}
+              id="gl"
+              aria-label="Drag to orbit, pinch to zoom or use Room controls"
+            />
+            <div id="pins" className="sim" />
           </div>
-          <canvas
-            key={quality}
-            id="gl"
-            aria-label="Drag to orbit, pinch to zoom or use Room controls"
-          />
-          <div id="pins" className="sim" />
           <div className="tray sim">
             <div id="context" className="row" />
           </div>
@@ -230,6 +241,7 @@ export function Room() {
       <footer>
         <AskButton />
         <div className="row sim">
+          <FeedbackControls compact />
           <button id="motion" aria-label={paused ? "Resume room" : "Pause room"}>
             {paused ? <Play size={17} /> : <Pause size={17} />}
           </button>
@@ -270,6 +282,9 @@ export function Room() {
         <small>
           <span id="simtime" /> · <span id="activity" />
         </small>
+        <div className="row fx-settings">
+          <FeedbackControls />
+        </div>
         <div className="tool-grid" data-leave="">
           <button id="map">
             <Map size={17} />
