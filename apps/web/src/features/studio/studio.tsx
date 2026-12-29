@@ -151,6 +151,7 @@ function Reading({ data, panel }: { data: StudioData; panel: Panel }) {
   }
 }
 type StudioContextValue = {
+  home: boolean;
   feedback: ReturnType<typeof useFeedback>;
   data: StudioData;
   open: (key: Panel, agent?: number) => void;
@@ -171,20 +172,31 @@ export function AskButton() {
       onClick={() => open("chat")}
     >
       <Sparkles size={18} />
-      Ask {first}’s AI
+      <span>
+        Ask <span>{first}’s </span>AI
+      </span>
     </button>
   );
 }
 
+export function StudioTitle() {
+  return <h1>{useStudio().data.title}</h1>;
+}
+
 export function Studio({
+  room,
   data,
   children,
 }: {
+  room: React.ReactNode;
   data: StudioData;
   children: React.ReactNode;
 }) {
   const path = usePathname();
   const home = path === "/studio";
+  // Direct visits to a résumé or project should never initialize WebGL.
+  const [visited, setVisited] = useState(home);
+  if (home && !visited) setVisited(true);
   const feedback = useFeedback(home);
   const dialog = useRef<HTMLDialogElement>(null);
   const [panel, setPanel] = useState<Panel | null>(null),
@@ -226,7 +238,7 @@ export function Studio({
     dialog.current?.close();
   }, [path]);
   return (
-    <StudioContext value={{ data, open, feedback }}>
+    <StudioContext value={{ home, data, open, feedback }}>
       <div
         className="studio dark"
         onClickCapture={(event) => {
@@ -269,6 +281,7 @@ export function Studio({
             </Link>
           </nav>
         </header>
+        {visited && room}
         {children}
         {!home && (
           <footer>

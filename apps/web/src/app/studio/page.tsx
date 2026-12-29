@@ -1,5 +1,4 @@
-import { Room } from "@/features/studio/room";
-
+// The shared studio layout keeps the room mounted across portfolio routes.
 export default function StudioPage() {
-  return <Room />;
+  return null;
 }

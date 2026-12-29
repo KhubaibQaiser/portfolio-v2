@@ -793,13 +793,30 @@ html:has(.studio .chat-panel[open][data-expanded]) {
     user-select: none;
     touch-action: manipulation;
   }
-  #motion .rate-label {
-    position: absolute;
-    bottom: -6px;
-    font-size: 10px;
-    background: #10101e;
-    border-radius: 5px;
-    padding: 0 3px;
+  .playback {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+  .playback #motion {
+    border-radius: 14px 0 0 14px;
+    padding: 0;
+  }
+  .playback .rate-label {
+    height: 44px;
+    width: 52px;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
     color: var(--mint);
+    border-radius: 0 14px 14px 0;
+    border-left: 0;
+    background-color: #80efd60d;
+  }
+  @media (max-width: 389px) {
+    .room[data-renderer="ready"] footer .assistant-trigger span span {
+      display: none;
+    }
   }
 }

@@ -40,7 +40,6 @@ export function basketball({
   atlas,
   earth,
   me,
-  guest,
   invalidate,
 }) {
   const pi = Math.PI;
@@ -258,15 +257,13 @@ export function basketball({
           impulse(p, radius - p.y, nrm.set(0, 1, 0));
         for (const s of solids) collide(s, p);
         checkRim(p, previousY);
-        for (let guestObj of [me, guest])
-          if (guestObj.body.visible && guestObj.body.rotation.x === 0) {
-            let a = guestObj.body.position;
-            nearest.set(a.x, T.MathUtils.clamp(p.y, a.y + 0.35, a.y + 1.8), a.z);
-            nrm.subVectors(p, nearest);
-            let dist = nrm.length();
-            if (dist > 0.001 && dist < 0.85)
-              impulse(p, 0.85 - dist, nrm.normalize(), 0.55);
-          }
+        if (me.body.visible && me.body.rotation.x === 0) {
+          let a = me.body.position;
+          nearest.set(a.x, T.MathUtils.clamp(p.y, a.y + 0.35, a.y + 1.8), a.z);
+          nrm.subVectors(p, nearest);
+          let dist = nrm.length();
+          if (dist > 0.001 && dist < 0.85) impulse(p, 0.85 - dist, nrm.normalize(), 0.55);
+        }
         puck.rotation.z -= (speed.x * h) / radius;
         puck.rotation.x += (speed.z * h) / radius;
         if (p.y < -3) {

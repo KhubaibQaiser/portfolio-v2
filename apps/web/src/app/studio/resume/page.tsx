@@ -1,3 +1,4 @@
+import { StudioTitle } from "@/features/studio/studio";
 import Link from "next/link";
 import { Download, ArrowUpRight } from "lucide-react";
 import {
@@ -20,7 +21,7 @@ export default async function Resume() {
       <div className="cv-top">
         <div>
           <span className="meta mint">Résumé / {r.name}</span>
-          <h1>{r.title}</h1>
+          <StudioTitle />
         </div>
         <ResumePdfDownloadLink className="primary">
           <Download size={16} /> Download PDF

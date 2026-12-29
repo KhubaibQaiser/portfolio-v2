@@ -331,7 +331,8 @@ test("room speed, desk decisions and basketball work with the routine paused", a
   await expect(motion).toBeVisible({ timeout: 20000 });
   await motion.click({ delay: 620 });
   await page.getByRole("button", { name: "1.5×", exact: true }).click();
-  await expect(motion).toContainText("1.5×");
+  await expect(page.locator(".rate-label")).toHaveText("1.5×");
+  await expect(motion).toBeVisible();
   const tools = page.getByRole("button", { name: "Room controls" });
   await tools.click();
   await page.locator("#actions").click();
@@ -346,6 +347,22 @@ test("room speed, desk decisions and basketball work with the routine paused", a
   await expect(session).toContainText("Claude");
   await step.click();
   await expect(session).toContainText("Cancel stale requests");
+  await page.locator("#context").getByText("Room view").click();
+  await expect(page.locator('#pins [aria-label="Sleep"]')).toBeVisible();
+  const desk = page.locator('#pins [aria-label="Workspace"]');
+  await expect
+    .poll(async () => {
+      const pin = await desk.boundingBox();
+      const bubble = await session.boundingBox();
+      if (!pin || !bubble) return false;
+      const gap = pin.y + pin.height / 2 - bubble.y - bubble.height;
+      return (
+        gap > 10 &&
+        gap < 32 &&
+        Math.abs(pin.x + pin.width / 2 - bubble.x - bubble.width / 2) < 25
+      );
+    })
+    .toBe(true);
   await tools.click();
   await page.locator("#map").click();
   await page.locator("#places").getByText("Play area", { exact: true }).click();
@@ -356,6 +373,14 @@ test("room speed, desk decisions and basketball work with the routine paused", a
   await tray.getByText("Light off").click();
   await tray.getByText("Turn TV off").click();
   await expect(tray.getByText("Light on")).toBeVisible();
+  await tray.getByText("Play", { exact: true }).click();
+  await expect(tray.getByText("Turn TV off")).toBeVisible();
+  await tray.getByText("End action").click();
+  await expect(page.locator("#activity")).toHaveText("Building an AI product");
+  await tools.click();
+  await page.locator("#map").click();
+  await page.locator("#places").getByText("Play area", { exact: true }).click();
+  await expect(tray.getByText("Turn TV on")).toBeVisible();
   await tools.click();
   await page.locator("#map").click();
   await page.locator("#places").getByText("Basketball", { exact: true }).click();
@@ -368,4 +393,48 @@ test("room speed, desk decisions and basketball work with the routine paused", a
   await page.getByRole("button", { name: "Return ball" }).click();
   await expect(score).toHaveText("Baskets · 1");
   await expect(motion).toBeVisible();
+});
+
+test("studio navigation keeps a single scene and timed actions return to the routine", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 428, height: 926 });
+  await page.goto("/studio/resume");
+  const title = await page.getByRole("heading", { level: 1 }).innerText();
+  await expect(page.locator("#gl")).toHaveCount(0);
+  await page.getByText("Back to studio").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  await page.getByText("Explore in 3D").click();
+  const rate = page.locator(".rate-label");
+  await rate.click({ timeout: 20000 });
+  await page.locator(".speed-pop").getByText("1.5×").click();
+  const tools = page.getByRole("button", { name: "Room controls" });
+  await tools.click();
+  await expect(page.getByText("Join in")).toHaveCount(0);
+  await page.locator("#actions").click();
+  await page.locator("#places").getByText("Run", { exact: true }).click();
+  const activity = page.locator("#activity");
+  await expect(activity).toHaveText("Running");
+  await page.locator("#gl").evaluate((el) => (el.dataset.instance = "original"));
+  await page.locator("header nav").getByText("Projects").click();
+  await expect(page.locator(".room")).toBeHidden();
+  await page.getByText("Back to studio").click();
+  await expect(page.locator("#gl")).toBeVisible();
+  await expect(page.locator("#gl")).toHaveAttribute("data-instance", "original");
+  await expect(rate).toHaveText("1.5×");
+  await expect(page.getByRole("button", { name: "Resume room" })).toBeVisible();
+  await expect(activity).toHaveText("Running");
+  await page.locator("#motion").click();
+  await page.locator("header nav").getByText("Résumé").click();
+  await expect(page.locator(".room")).toBeHidden();
+  await expect(activity).toHaveText("Taking a game break", { timeout: 22000 });
+  await page.getByText("Back to studio").click();
+  await expect(page.locator("#gl")).toBeVisible();
+  await expect(page.locator("#gl")).toHaveAttribute("data-instance", "original");
+  await expect(page.locator("#end-action")).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("Explore in 3D")).toBeVisible();
+  await expect(rate).toHaveText("1×");
 });
