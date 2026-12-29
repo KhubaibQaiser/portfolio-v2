@@ -3,6 +3,11 @@ import {
   projectVideoSource,
   type VideoSource,
 } from "@portfolio/shared/schemas/project-video";
+import coach from "./assets/gymos/coach-journey.webp";
+import nutrition from "./assets/gymos/hybridImg.webp";
+import lifecycle from "./assets/gymos/meal-plan.webp";
+import runtime from "./assets/gymos/gymos-runtime.webp";
+import poster from "./assets/gymos/gym-video.jpg";
 import { projectHeroImages } from "@/lib/project-hero-images";
 import { splitPlainTextParagraphs } from "@/lib/plain-text";
 
@@ -26,11 +31,13 @@ type StoryInput = Pick<
 
 // The published GymOS README assets are an editorial fallback for the original
 // record. Explicit CMS arrays (including an empty array) replace these defaults.
+// Static imports emit /_next/static/media URLs. CloudFront serves those
+// directly, including when the zoom viewer requests the original file.
 const diagrams = new Map([
-  ["What it is", ["coach-journey.webp", "Coach workflow"]],
-  ["Core idea", ["hybridImg.webp", "Nutrition engine and optional language model"]],
-  ["Coach in control", ["meal-plan.webp", "Meal plan lifecycle"]],
-  ["Architecture", ["gymos-runtime.webp", "GymOS runtime architecture"]],
+  ["What it is", [coach.src, "Coach workflow"]],
+  ["Core idea", [nutrition.src, "Nutrition engine and optional language model"]],
+  ["Coach in control", [lifecycle.src, "Meal plan lifecycle"]],
+  ["Architecture", [runtime.src, "GymOS runtime architecture"]],
 ]);
 function originalGym(p: StoryInput) {
   return (
@@ -44,7 +51,7 @@ export function cardArtwork(p: StoryInput) {
     p.gallery?.[0]?.url ||
     p.videos?.find((v) => v.poster_url)?.poster_url ||
     p.chapters?.find((c) => c.image_url)?.image_url ||
-    (originalGym(p) && !p.videos ? "/studio/gymos/gym-video.jpg" : null);
+    (originalGym(p) && !p.videos ? poster.src : null);
   const metric = p.summary.match(
     /\b[\d,.]+[KM]?\+? (?:daily impressions|engineers|countries|teams|users|downloads)\b/i,
   )?.[0];
@@ -61,7 +68,7 @@ export function projectStory(p: StoryInput) {
     return {
       title,
       body: label ? body.slice(label[0].length) : body,
-      image: diagram ? { url: "/studio/gymos/" + diagram[0], alt: diagram[1]! } : null,
+      image: diagram ? { url: diagram[0]!, alt: diagram[1]! } : null,
     };
   });
   const images = projectHeroImages(p);
@@ -81,7 +88,7 @@ export function projectStory(p: StoryInput) {
           {
             title: "GymOS product walkthrough",
             url: "https://youtu.be/3KDY6SXwLZM",
-            poster_url: "/studio/gymos/gym-video.jpg",
+            poster_url: poster.src,
           },
         ]
       : [])) {

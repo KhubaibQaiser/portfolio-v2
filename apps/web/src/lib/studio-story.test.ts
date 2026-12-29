@@ -1,6 +1,17 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { projectFixtures } from "@portfolio/data/fixtures";
 import { cardArtwork, projectStory } from "@/features/studio/project-story";
+
+// Model Next's static image module rather than Vite's plain URL string.
+vi.mock("@/features/studio/assets/gymos/coach-journey.webp", () => ({
+  default: { src: "/_next/static/media/coach-journey.123.webp" },
+}));
+vi.mock("@/features/studio/assets/gymos/hybridImg.webp", () => ({
+  default: { src: "/_next/static/media/hybridImg.123.webp" },
+}));
+vi.mock("@/features/studio/assets/gymos/gym-video.jpg", () => ({
+  default: { src: "/_next/static/media/gym-video.123.jpg" },
+}));
 
 const p = {
   ...projectFixtures[0]!,
@@ -46,7 +57,14 @@ it("only adds editorial media to the matching legacy record and respects explici
     description: "What it is. A coaching app.\n\nCore idea. Rules.",
     github_url: "https://github.com/KhubaibQaiser/fitness-app",
   };
-  expect(projectStory(gym).slides).toHaveLength(3);
+  const { slides, chapters } = projectStory(gym);
+  expect(slides.map((slide) => slide.image)).toEqual([
+    "/_next/static/media/gym-video.123.jpg",
+    "/_next/static/media/coach-journey.123.webp",
+    "/_next/static/media/hybridImg.123.webp",
+  ]);
+  expect(chapters[0]?.image?.url).toBe(slides[1]?.image);
+  expect(cardArtwork(gym).thumbnail).toBe(slides[0]?.image);
   expect(projectStory({ ...gym, github_url: null }).slides).toEqual([]);
   expect(projectStory({ ...gym, chapters: [], videos: [] }).slides).toEqual([]);
 });
