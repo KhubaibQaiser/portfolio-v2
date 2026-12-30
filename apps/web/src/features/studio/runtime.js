@@ -71,9 +71,7 @@ export async function mount(
     ball,
     cyl,
     ring,
-    tube,
     cream,
-    cut,
     world,
     scene,
     cam,
@@ -205,19 +203,6 @@ export async function mount(
     return list.map((l, i) => '<button data-n="' + i + '">' + l + "</button>").join("");
   }
 
-  const closedEyes = group(me.head);
-  for (let j of [-1, 1])
-    tube(
-      closedEyes,
-      [
-        [j * 0.126, -0.03, 0.522],
-        [j * 0.21, -0.055, 0.501],
-        [j * 0.31, -0.031, 0.488],
-      ],
-      0.012,
-      cut,
-    );
-  closedEyes.visible = false;
   // Label, position, facing, duration, camera, activity and arrival sound.
   const runner = gym.localToWorld(V(-0.18, 0, 0)),
     consolePoint = gym.localToWorld(V(-1.37, 1.64, 0));
@@ -581,7 +566,7 @@ export async function mount(
         : 1 - 0.94 * Math.exp(-Math.pow(((clock % 4.07) - 3.865) / 0.072, 2));
       eye.visible = !asleep;
     }
-    closedEyes.visible = asleep;
+    me.closedEyes.visible = asleep;
     const listening = session.update(clock, work, current);
     const cheer = work && timeHere > 10 && timeHere < 11.42;
     // Use the same phase as the legs and hands, even on slower renderers.
