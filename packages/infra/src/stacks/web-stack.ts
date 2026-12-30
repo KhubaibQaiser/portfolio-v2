@@ -20,6 +20,7 @@ import {
   grantWebDataAccess,
   ssmPaths,
 } from "../naming";
+import { nodeRuntime } from "../lambda-runtime";
 
 export type WebStackProps = cdk.StackProps & {
   config: InfraConfig;
@@ -152,7 +153,7 @@ export class WebStack extends cdk.Stack {
     const rebuildFn = new nodeLambda.NodejsFunction(this, "RebuildCanonicalPdfFn", {
       entry: props.rebuildCanonicalPdfEntry,
       depsLockFilePath: props.depsLockFilePath,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: nodeRuntime,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 1536,
       timeout: cdk.Duration.seconds(120),
@@ -209,7 +210,7 @@ export class WebStack extends cdk.Stack {
     const purgeFn = new nodeLambda.NodejsFunction(this, "PurgeSiteCacheFn", {
       entry: props.purgeSiteCacheEntry,
       depsLockFilePath: props.depsLockFilePath,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: nodeRuntime,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 256,
       timeout: cdk.Duration.seconds(60),

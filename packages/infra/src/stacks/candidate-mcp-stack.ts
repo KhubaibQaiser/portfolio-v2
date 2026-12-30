@@ -14,6 +14,7 @@ import { restoreWwwAuthenticateFunctionCode } from "../cloudfront/restore-www-au
 import type { InfraConfig } from "../config";
 import { aliasToCloudFront } from "../domain";
 import { appErrorMetric, grantCandidateMcpDataAccess } from "../naming";
+import { nodeRuntime } from "../lambda-runtime";
 
 /** Must match `ORIGIN_VERIFY_HEADER` in apps/candidate-mcp/src/origin-verify.ts. */
 const ORIGIN_VERIFY_HEADER = "x-origin-verify";
@@ -125,7 +126,7 @@ export class CandidateMcpStack extends cdk.Stack {
     const serverFunction = new NodejsFunction(this, "ServerFn", {
       entry: props.entry,
       handler: "lambdaHandler",
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: nodeRuntime,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 512,
       timeout: cdk.Duration.seconds(10),

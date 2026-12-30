@@ -6,6 +6,7 @@ import { Match, Template } from "aws-cdk-lib/assertions";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { describe, expect, it } from "vitest";
 import { NextjsSite } from "./nextjs-site";
+import { nodeRuntime } from "../lambda-runtime";
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -79,6 +80,11 @@ describe("NextjsSite asset deploy", () => {
   it("splits hashed/public/cache uploads, retains hashes, and orders Lambda after assets", () => {
     const template = synth();
 
+    template.resourcePropertiesCountIs(
+      "AWS::Lambda::Function",
+      { Handler: "index.handler", Runtime: "nodejs26.x" },
+      2,
+    );
     template.resourceCountIs("Custom::CDKBucketDeployment", 3);
 
     // Unused hashed builds expire after 30 days under _assets/_next/.
@@ -173,7 +179,7 @@ describe("NextjsSite asset deploy", () => {
     const { siteStack } = synthApp();
     const site = siteStack.node.findChild("Site") as NextjsSite;
     const purgeFn = new lambda.Function(siteStack, "PurgeFn", {
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: nodeRuntime,
       handler: "index.handler",
       code: lambda.Code.fromInline("exports.handler = async () => {};"),
     });
@@ -207,15 +213,14 @@ describe("NextjsSite asset deploy", () => {
     expect(bySid.InvalidateDistribution?.Action).toBe("cloudfront:CreateInvalidation");
   }, 60_000);
 
-  it("deploys SignPostBodyFn Lambda@Edge on nodejs22.x", () => {
+  it("synthesizes SignPostBodyFn Lambda@Edge on nodejs26.x", () => {
     const { app, siteStack } = synthApp();
     const edgeTemplate = edgeStackTemplate(app, siteStack);
 
     const lambdas = Object.values(edgeTemplate.findResources("AWS::Lambda::Function"));
     expect(lambdas.length).toBeGreaterThan(0);
     for (const fn of lambdas) {
-      expect(fn.Properties?.Runtime).toBe("nodejs22.x");
-      expect(fn.Properties?.Runtime).not.toBe("nodejs20.x");
+      expect(fn.Properties?.Runtime).toBe("nodejs26.x");
     }
   }, 60_000);
 });
