@@ -87,7 +87,13 @@ function Arcade() {
     let alive = true;
     import("./arcade")
       .then((m) => {
-        if (alive) dispose = m.playGame(node.current, engine.play);
+        if (alive)
+          dispose = m.playGame(
+            node.current,
+            engine.play,
+            (phase: string, score: number) =>
+              capturePortfolioEvent(PortfolioEvents.arcadeRound, { phase, score }),
+          );
       })
       .catch(() => {
         if (node.current) node.current.textContent = "Game unavailable. Reload to retry.";
@@ -192,6 +198,9 @@ export function Studio({
   data: StudioData;
   children: React.ReactNode;
 }) {
+  function trackNav(label: string, href: string, location = "header") {
+    capturePortfolioEvent(PortfolioEvents.primaryNavClick, { label, href, location });
+  }
   const router = useRouter();
   const path = usePathname();
   const home = path === "/";
@@ -282,24 +291,39 @@ export function Studio({
         }}
       >
         <header>
-          <Link href="/" className="logo">
+          <Link href="/" className="logo" onClick={() => trackNav("Home", "/")}>
             <Box size={27} aria-hidden />
             {data.name}
           </Link>
           <nav aria-label="Portfolio">
             <Link
               href="/projects"
+              onClick={() => trackNav("Projects", "/projects")}
               aria-current={path.startsWith("/projects") ? "page" : undefined}
             >
               Projects
             </Link>
-            <button aria-haspopup="dialog" onClick={() => open("experience")}>
+            <button
+              aria-haspopup="dialog"
+              onClick={() => {
+                trackNav("Experience", "/#experience");
+                open("experience");
+              }}
+            >
               Experience
             </button>
-            <Link href="/resume" aria-current={path === "/resume" ? "page" : undefined}>
+            <Link
+              href="/resume"
+              onClick={() => trackNav("Resume", "/resume")}
+              aria-current={path === "/resume" ? "page" : undefined}
+            >
               Resume
             </Link>
-            <Link href="/contact" aria-current={path === "/contact" ? "page" : undefined}>
+            <Link
+              href="/contact"
+              onClick={() => trackNav("Contact", "/contact")}
+              aria-current={path === "/contact" ? "page" : undefined}
+            >
               Contact
             </Link>
           </nav>
@@ -309,7 +333,7 @@ export function Studio({
         {!home && (
           <footer>
             <AskButton />
-            <Link href="/">
+            <Link href="/" onClick={() => trackNav("Back to studio", "/", "footer")}>
               <ArrowLeft size={16} />
               Back to studio
             </Link>

@@ -1,4 +1,6 @@
 "use client";
+import { capturePortfolioEvent } from "@/lib/analytics/capture-client";
+import { PortfolioEvents } from "@/lib/analytics/events";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
@@ -42,7 +44,11 @@ export function Catalog({ projects }: { projects: Card[] }) {
           <button
             key={type}
             aria-pressed={type === filter}
-            onClick={() => setFilter(type)}
+            onClick={() => {
+              if (filter !== type)
+                capturePortfolioEvent(PortfolioEvents.projectFilter, { type });
+              setFilter(type);
+            }}
           >
             {type.replace("-", " ")}
           </button>
@@ -56,6 +62,12 @@ export function Catalog({ projects }: { projects: Card[] }) {
           <Link
             key={p.slug}
             className="project-card"
+            onClick={() =>
+              capturePortfolioEvent(PortfolioEvents.projectSelected, {
+                slug: p.slug,
+                filter,
+              })
+            }
             href={"/projects/" + p.slug}
             prefetch={false}
           >

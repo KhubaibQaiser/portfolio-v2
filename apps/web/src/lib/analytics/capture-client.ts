@@ -11,8 +11,12 @@ export function capturePortfolioEvent(
 ): void {
   if (!process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) return;
   const env = process.env.NEXT_PUBLIC_POSTHOG_ENVIRONMENT;
-  posthog.capture(event, {
-    ...properties,
-    ...(env ? { environment: env } : {}),
-  });
+  try {
+    posthog.capture(event, {
+      ...properties,
+      ...(env ? { environment: env } : {}),
+    });
+  } catch {
+    // A blocked or failing SDK must never interrupt navigation or the render loop.
+  }
 }

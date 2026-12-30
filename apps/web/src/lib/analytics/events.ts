@@ -1,4 +1,13 @@
 export const PortfolioEvents = {
+  studioInteraction: "portfolio_studio_interaction",
+  studioPerformance: "portfolio_studio_performance",
+  basketballShot: "portfolio_basketball_shot",
+  basketballScored: "portfolio_basketball_scored",
+  arcadeRound: "portfolio_arcade_round",
+  roleViewed: "portfolio_role_viewed",
+  projectSelected: "portfolio_project_selected",
+  projectFilter: "portfolio_project_filter",
+  contactIntent: "portfolio_contact_intent",
   studioPanel: "portfolio_studio_panel",
   studioRenderer: "portfolio_studio_renderer",
   primaryNavClick: "portfolio_primary_nav_click",
