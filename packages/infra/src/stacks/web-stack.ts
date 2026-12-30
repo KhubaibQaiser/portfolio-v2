@@ -82,6 +82,7 @@ export class WebStack extends cdk.Stack {
 
     const site = new NextjsSite(this, "Site", {
       openNextDir: props.openNextDir,
+      publicAssetDirectories: ["arcade"],
       region: config.region,
       ...(config.domainEnabled && props.certificate
         ? {
