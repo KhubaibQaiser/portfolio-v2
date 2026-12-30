@@ -1,7 +1,7 @@
 import * as T from "three";
 import { icons } from "./icons";
 import { agents } from "./data";
-import { likeness } from "./portrait";
+import { complexion, likeness } from "./portrait";
 import { createRally } from "./arcade";
 import { makeHoop } from "./hoop";
 import { basketball } from "./physics";
@@ -308,8 +308,7 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
 
   scene.background = new T.Color(0x10101e);
 
-  const cut = 0x231a28,
-    suit = 0x5841db;
+  const suit = 0x5841db;
 
   function makePerson(x, z) {
     const body = group(world, x, 0, z);
@@ -367,16 +366,24 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
       arms.push(arm);
       ball(arm, 0, -0.214, 0, 0.143, 0.323, 0.157, hoodie);
       cyl(arm, 0, -0.41, 0, 0.122, 0.086, hoodie);
-      ball(arm, 0, -0.526, 0.018, 0.112, 0.131, 0.112, 0xe2a075);
-      ball(arm, -0.046 * j, -0.504, 0.102, 0.066, 0.077, 0.071, 0xe2a075);
+      ball(arm, 0, -0.526, 0.018, 0.112, 0.131, 0.112, complexion);
+      ball(arm, -0.046 * j, -0.504, 0.102, 0.066, 0.077, 0.071, complexion);
     }
     const head = group(body, 0, 1.603, 0.012);
-    const eyes = likeness(head, { mesh, canvas, group, ball, solid, lite, V, pi });
+    const { eyes, closedEyes } = likeness(head, {
+      mesh,
+      canvas,
+      group,
+      ball,
+      lite,
+      V,
+      pi,
+    });
     for (let leg of legs) {
       leg.position.y = 0.45;
       leg.children.forEach((o) => (o.position.y -= 0.45));
     }
-    return { legs, body, arms, head, eyes, hoodie, details, sweater };
+    return { legs, body, arms, head, eyes, closedEyes, hoodie, details, sweater };
   }
   await yieldForInput();
   const me = makePerson(-0.15, -0.15);
@@ -1149,7 +1156,7 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
   await yieldForInput();
   for (let o of [...me.legs, ...me.eyes]) bake(o);
   if (lite) {
-    bake(me.head, me.eyes);
+    bake(me.head, [...me.eyes, me.closedEyes]);
     for (let o of me.arms)
       bake(o, [...o.children.filter((c) => c.material === me.hoodie)]);
   }
@@ -1192,9 +1199,7 @@ export async function createWorld(renderer, lite, locations, invalidate, yieldFo
     ball,
     cyl,
     ring,
-    tube,
     cream,
-    cut,
     world,
     scene,
     cam,
