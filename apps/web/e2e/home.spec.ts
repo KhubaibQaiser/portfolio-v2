@@ -30,6 +30,13 @@ test("resume page renders identity and the PDF download control", async ({ page 
   await expect(page.getByRole("button", { name: "Download PDF" })).toBeVisible();
 });
 
+test("generates a downloadable resume PDF without a cached copy", async ({ request }) => {
+  const response = await request.get("/api/pdf");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+  expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
+});
+
 test("contact form blocks an empty submit with native required fields", async ({
   page,
 }) => {

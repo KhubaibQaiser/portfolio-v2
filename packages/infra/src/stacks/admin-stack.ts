@@ -21,6 +21,7 @@ import {
   grantContentChangedPublish,
   ssmPaths,
 } from "../naming";
+import { nodeRuntime } from "../lambda-runtime";
 
 export type AdminStackProps = cdk.StackProps & {
   config: InfraConfig;
@@ -127,7 +128,7 @@ export class AdminStack extends cdk.Stack {
     const renderJobWorkerFn = new nodeLambda.NodejsFunction(this, "RenderJobWorkerFn", {
       entry: props.renderJobWorkerEntry,
       depsLockFilePath: props.depsLockFilePath,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: nodeRuntime,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 2048,
       timeout: cdk.Duration.seconds(300),
@@ -169,7 +170,7 @@ export class AdminStack extends cdk.Stack {
       {
         entry: props.renderJobDlqHandlerEntry,
         depsLockFilePath: props.depsLockFilePath,
-        runtime: lambda.Runtime.NODEJS_22_X,
+        runtime: nodeRuntime,
         architecture: lambda.Architecture.ARM_64,
         memorySize: 256,
         timeout: cdk.Duration.seconds(30),
@@ -210,7 +211,7 @@ export class AdminStack extends cdk.Stack {
       {
         entry: props.generationJobWorkerEntry,
         depsLockFilePath: props.depsLockFilePath,
-        runtime: lambda.Runtime.NODEJS_22_X,
+        runtime: nodeRuntime,
         architecture: lambda.Architecture.ARM_64,
         memorySize: 1536,
         timeout: cdk.Duration.seconds(300),
@@ -245,7 +246,7 @@ export class AdminStack extends cdk.Stack {
       {
         entry: props.generationJobDlqHandlerEntry,
         depsLockFilePath: props.depsLockFilePath,
-        runtime: lambda.Runtime.NODEJS_22_X,
+        runtime: nodeRuntime,
         architecture: lambda.Architecture.ARM_64,
         memorySize: 256,
         timeout: cdk.Duration.seconds(30),
@@ -291,7 +292,7 @@ export class AdminStack extends cdk.Stack {
     const jobIngestWorkerFn = new nodeLambda.NodejsFunction(this, "JobIngestWorkerFn", {
       entry: props.jobIngestWorkerEntry,
       depsLockFilePath: props.depsLockFilePath,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: nodeRuntime,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 1024,
       timeout: cdk.Duration.seconds(300),
@@ -323,7 +324,7 @@ export class AdminStack extends cdk.Stack {
     const jobNotifyWorkerFn = new nodeLambda.NodejsFunction(this, "JobNotifyWorkerFn", {
       entry: props.jobNotifyWorkerEntry,
       depsLockFilePath: props.depsLockFilePath,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: nodeRuntime,
       architecture: lambda.Architecture.ARM_64,
       memorySize: 256,
       timeout: cdk.Duration.seconds(60),

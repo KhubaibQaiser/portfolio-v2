@@ -12,6 +12,7 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import type * as acm from "aws-cdk-lib/aws-certificatemanager";
 import { Construct } from "constructs";
 import { wwwRedirectFunctionCode } from "../cloudfront/www-redirect";
+import { nodeRuntime } from "../lambda-runtime";
 
 const CACHE_PREFIX = "_cache";
 const ASSETS_PREFIX = "_assets";
@@ -80,7 +81,6 @@ export class NextjsSite extends Construct {
       "utf8",
     ).trim();
 
-    const runtime = lambda.Runtime.NODEJS_22_X;
     const architecture = lambda.Architecture.ARM_64;
 
     const logGroupFor = (fnId: string): logs.LogGroup =>
@@ -108,7 +108,7 @@ export class NextjsSite extends Construct {
     });
 
     this.serverFunction = new lambda.Function(this, "ServerFn", {
-      runtime,
+      runtime: nodeRuntime,
       architecture,
       handler: "index.handler",
       code: lambda.Code.fromAsset(path.join(openNextDir, "server-functions", "default")),
@@ -127,7 +127,7 @@ export class NextjsSite extends Construct {
     props.grantServer?.(this.serverFunction);
 
     const imageFunction = new lambda.Function(this, "ImageFn", {
-      runtime,
+      runtime: nodeRuntime,
       architecture,
       handler: "index.handler",
       code: lambda.Code.fromAsset(path.join(openNextDir, "image-optimization-function")),
@@ -186,7 +186,7 @@ export class NextjsSite extends Construct {
     });
 
     const signBodyFn = new cloudfront.experimental.EdgeFunction(this, "SignPostBodyFn", {
-      runtime,
+      runtime: nodeRuntime,
       handler: "index.handler",
       code: lambda.Code.fromAsset(path.join(lambdaDir, "sign-post-body")),
     });

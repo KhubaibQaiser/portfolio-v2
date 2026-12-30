@@ -99,7 +99,7 @@ describe("AdminStack render worker", () => {
         "portfolio-admin-render-job-worker",
     );
     expect(renderWorker?.Properties?.PackageType).not.toBe("Image");
-    expect(renderWorker?.Properties?.Runtime).toBe("nodejs22.x");
+    expect(renderWorker?.Properties?.Runtime).toBe("nodejs26.x");
     expect(renderWorker?.Properties?.MemorySize).toBe(2048);
     expect(renderWorker?.Properties?.Timeout).toBe(300);
   }, 30_000);
@@ -113,7 +113,7 @@ describe("AdminStack render worker", () => {
         "portfolio-admin-job-ingest-worker",
     );
     expect(ingest?.Properties?.ReservedConcurrentExecutions).toBeUndefined();
-    expect(ingest?.Properties?.Runtime).toBe("nodejs22.x");
+    expect(ingest?.Properties?.Runtime).toBe("nodejs26.x");
     template.hasResourceProperties("AWS::Events::Rule", {
       ScheduleExpression: "rate(4 hours)",
       State: "DISABLED",
