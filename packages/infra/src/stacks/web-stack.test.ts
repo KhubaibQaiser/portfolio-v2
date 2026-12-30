@@ -74,6 +74,24 @@ function logicalIdByService(template: Template, service: string): string {
   return entry[0];
 }
 
+it("serves arcade media from the asset origin and keeps game pages on SSR", () => {
+  const [distribution] = Object.values(
+    synth().findResources("AWS::CloudFront::Distribution"),
+  );
+  const config = distribution!.Properties.DistributionConfig;
+  const behaviors = config.CacheBehaviors as Array<{
+    PathPattern: string;
+    TargetOriginId: string;
+  }>;
+  const media = behaviors.find((b) => b.PathPattern === "arcade/*");
+  expect(media).toBeDefined();
+  expect(media?.TargetOriginId).toEqual(
+    behaviors.find((b) => b.PathPattern === "_next/*")?.TargetOriginId,
+  );
+  expect(media?.TargetOriginId).not.toEqual(config.DefaultCacheBehavior.TargetOriginId);
+  expect(behaviors.some((b) => b.PathPattern.startsWith("games"))).toBe(false);
+}, 60_000);
+
 describe("WebStack on-demand content purge", () => {
   it("routes ContentChanged on the shared bus to the purge and PDF rebuild Lambdas", () => {
     const template = synth();

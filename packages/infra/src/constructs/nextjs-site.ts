@@ -27,6 +27,8 @@ export type NextjsSiteDomain = {
 export type NextjsSiteProps = {
   /** Absolute path to the app's `.open-next` build output. */
   openNextDir: string;
+  /** Public directories served from the OpenNext asset bucket, bypassing SSR. */
+  publicAssetDirectories?: readonly string[];
   /** Region the site's regional resources live in (for OpenNext cache env). */
   region: string;
   /** Extra environment for the server function (app config, e.g. data layer). */
@@ -265,6 +267,9 @@ export class NextjsSite extends Construct {
         "_next/data/*": serverBehavior,
         "_next/*": staticBehavior,
         BUILD_ID: staticBehavior,
+        ...Object.fromEntries(
+          (props.publicAssetDirectories ?? []).map((dir) => [dir + "/*", staticBehavior]),
+        ),
       },
       // Do not map errors to index.html (that is Storybook SPA only). Zero TTL
       // so a mid-deploy S3 miss is not sticky for five minutes.
