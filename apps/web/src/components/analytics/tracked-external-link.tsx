@@ -8,6 +8,7 @@ type TrackedExternalLinkProps = Omit<ComponentProps<"a">, "href"> & {
   href: string;
   destination: string;
   location: string;
+  slug?: string;
   children: ReactNode;
 };
 
@@ -15,6 +16,7 @@ export function TrackedExternalLink({
   href,
   destination,
   location,
+  slug,
   children,
   onClick,
   ...rest
@@ -31,12 +33,14 @@ export function TrackedExternalLink({
           capturePortfolioEvent(PortfolioEvents.outboundLink, {
             destination,
             location,
+            ...(slug ? { slug } : {}),
             link_domain: host,
           });
         } catch {
           capturePortfolioEvent(PortfolioEvents.outboundLink, {
             destination,
             location,
+            ...(slug ? { slug } : {}),
           });
         }
         onClick?.(e);

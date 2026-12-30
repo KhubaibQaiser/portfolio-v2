@@ -35,7 +35,6 @@ export default async function ProjectsPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(listSchema) }}
       />
-      <h1>Projects</h1>
       <Catalog
         projects={projects.map((p) => ({
           slug: p.slug,

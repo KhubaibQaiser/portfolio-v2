@@ -129,3 +129,20 @@ test("public pages have their own canonical URL and allow indexing", async ({
     expect(html).not.toContain('href="/studio');
   }
 });
+
+test("games has its own canonical URL and rejects non-game aliases", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/games");
+  await expect(page.locator("h1")).toHaveText("Games");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/games$/);
+  await expect(page.locator("canvas#gl")).toHaveCount(0);
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/games</loc>");
+  expect(sitemap).not.toContain("/games/");
+  for (const slug of ["contoso-analytics", "missing-game"]) {
+    const res = await request.get("/games/" + slug, { maxRedirects: 0 });
+    expect(res.status()).toBe(404);
+  }
+});

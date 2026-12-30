@@ -4,7 +4,7 @@ import { PortfolioEvents } from "@/lib/analytics/events";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Gamepad2 } from "lucide-react";
 import type { Project } from "@portfolio/shared/schemas";
 
 type Card = Pick<Project, "slug" | "type" | "title" | "summary" | "role"> & {
@@ -39,6 +39,25 @@ export function Catalog({ projects }: { projects: Card[] }) {
   const visible = projects.filter((p) => filter === "all" || p.type === filter);
   return (
     <>
+      <div className="catalog-heading">
+        <h1>Projects</h1>
+        {categories.includes("game") && (
+          <Link
+            className="arcade-entry"
+            href="/games"
+            onClick={() =>
+              capturePortfolioEvent(PortfolioEvents.primaryNavClick, {
+                label: "Games",
+                href: "/games",
+                location: "projects",
+              })
+            }
+          >
+            <Gamepad2 size={20} aria-hidden /> Games{" "}
+            <ArrowUpRight size={16} aria-hidden />
+          </Link>
+        )}
+      </div>
       <div className="filters" role="group" aria-label="Project type">
         {categories.map((type) => (
           <button

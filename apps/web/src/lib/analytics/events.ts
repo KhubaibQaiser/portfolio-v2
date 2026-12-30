@@ -1,4 +1,5 @@
 export const PortfolioEvents = {
+  gamePreview: "portfolio_game_preview",
   studioInteraction: "portfolio_studio_interaction",
   studioPerformance: "portfolio_studio_performance",
   basketballShot: "portfolio_basketball_shot",

@@ -2,6 +2,8 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Expand, Play, X } from "lucide-react";
+import { capturePortfolioEvent } from "@/lib/analytics/capture-client";
+import { PortfolioEvents } from "@/lib/analytics/events";
 import type { Slide } from "./project-story";
 
 export function Still({ url, alt }: { url: string; alt: string }) {
@@ -56,7 +58,13 @@ export function Still({ url, alt }: { url: string; alt: string }) {
   );
 }
 
-function Film({ slide }: { slide: Extract<Slide, { kind: "video" }> }) {
+export function Film({
+  slide,
+  previewSlug,
+}: {
+  slide: Extract<Slide, { kind: "video" }>;
+  previewSlug?: string;
+}) {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState(false);
   if (error)
@@ -69,15 +77,22 @@ function Film({ slide }: { slide: Extract<Slide, { kind: "video" }> }) {
     return (
       <button
         className="film"
-        onClick={() => setPlaying(true)}
-        aria-label={"Play video · " + slide.title}
+        onClick={() => {
+          if (previewSlug)
+            capturePortfolioEvent(PortfolioEvents.gamePreview, {
+              slug: previewSlug,
+              location: "games_catalog",
+            });
+          setPlaying(true);
+        }}
+        aria-label={(previewSlug ? "Watch gameplay · " : "Play video · ") + slide.title}
       >
         {slide.image && (
           <Image fill src={slide.image} alt="" sizes="(max-width: 760px) 96vw, 630px" />
         )}
         <span>
           <Play size={16} fill="currentColor" />
-          Play video
+          {previewSlug ? "Watch gameplay" : "Play video"}
         </span>
       </button>
     );

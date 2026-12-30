@@ -45,6 +45,7 @@ export async function GET() {
 
 - [Home](${SITE_URL}): Background, skills, and experience overview
 - [Projects](${SITE_URL}/projects): ${projects.length}+ web, mobile, and game projects with case studies
+- [Games](${SITE_URL}/games): Browse games and launch playable releases
 - [Resume](${SITE_URL}/resume): Downloadable resume
 - [Contact](${SITE_URL}/contact): Reach out for opportunities
 

@@ -253,6 +253,7 @@ export function Studio({
     const followFragment = () => {
       const key = window.location.hash.slice(1);
       switch (key) {
+        case "games":
         case "projects":
         case "resume":
         case "contact":
@@ -299,7 +300,9 @@ export function Studio({
             <Link
               href="/projects"
               onClick={() => trackNav("Projects", "/projects")}
-              aria-current={path.startsWith("/projects") ? "page" : undefined}
+              aria-current={
+                path.startsWith("/projects") || path === "/games" ? "page" : undefined
+              }
             >
               Projects
             </Link>

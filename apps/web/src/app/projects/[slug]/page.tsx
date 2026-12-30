@@ -6,6 +6,8 @@ import { fetchProjectBySlug, fetchAllProjects } from "@/lib/data";
 import { pickRelatedProjects } from "@/lib/related-projects";
 import { TrackedExternalLink } from "@/components/analytics/tracked-external-link";
 import { SlugViewTracker } from "@/components/analytics/slug-view-tracker";
+import { gameOrigin } from "@/features/studio/game-links";
+import { PlayGame } from "@/features/studio/game-actions";
 import { Gallery, Still } from "@/features/studio/gallery";
 import { cardArtwork, projectStory } from "@/features/studio/project-story";
 import { projectVideoSource } from "@portfolio/shared/schemas/project-video";
@@ -39,12 +41,13 @@ export async function generateMetadata(
 }
 
 function ProjectJsonLd({ project, slug }: { project: Project; slug: string }) {
+  const { thumbnail } = cardArtwork(project);
   const creativeWorkSchema = creativeWorkJsonLd({
     siteUrl: SITE_URL,
     slug,
     name: project.title,
     description: project.summary,
-    image: project.cover_url ?? undefined,
+    image: thumbnail ? new URL(thumbnail, SITE_URL).href : undefined,
     keywords: project.tech_tags,
     datePublished: project.created_at,
     dateModified: project.updated_at,
@@ -76,6 +79,7 @@ export default async function Story({ params }: { params: Promise<{ slug: string
   if (!p) notFound();
   const related = pickRelatedProjects(p, await fetchAllProjects());
   const { slides, chapters } = projectStory(p);
+  const origin = gameOrigin(p);
   const liveVideo = p.live_url && projectVideoSource(p.live_url);
   if (
     liveVideo &&
@@ -90,7 +94,7 @@ export default async function Story({ params }: { params: Promise<{ slug: string
   }
   const sources = [
     [p.github_url, "Source", "github"],
-    [liveVideo ? null : p.live_url, "Live app", "live_demo"],
+    [liveVideo || origin ? null : p.live_url, "Live app", "live_demo"],
     [p.playstore_url, "Play Store", "playstore"],
     [p.appstore_url, "App Store", "appstore"],
   ] as const;
@@ -106,6 +110,7 @@ export default async function Story({ params }: { params: Promise<{ slug: string
             Projects
           </Link>
         </nav>
+        {p.type === "game" && <Link href="/games">All games</Link>}
         {sources.map(
           ([href, label, destination]) =>
             href &&
@@ -127,6 +132,14 @@ export default async function Story({ params }: { params: Promise<{ slug: string
           <span className="meta mint">{p.type.replace("-", " ")} / Case study</span>
           <h1>{p.title}</h1>
           <p>{p.summary}</p>
+          {origin && (
+            <PlayGame
+              origin={origin}
+              slug={slug}
+              title={p.title}
+              source="project_detail"
+            />
+          )}
         </div>
         {slides.length ? (
           <Gallery key={slug} slides={slides} />
