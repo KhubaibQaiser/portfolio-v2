@@ -29,10 +29,12 @@ export async function generateMetadata(
   const project = await fetchProjectBySlug(slug);
   if (!project) return { title: "Project Not Found" };
 
+  const { thumbnail } = cardArtwork(project);
   return buildPageMetadata(parent, {
     title: project.title,
     description: project.summary,
     path: `/projects/${slug}`,
+    image: thumbnail ? { url: thumbnail, alt: project.title } : undefined,
   });
 }
 

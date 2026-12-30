@@ -1,5 +1,33 @@
 import { expect, test } from "@playwright/test";
 
+test("social crawlers see the studio card without running JavaScript", async ({
+  request,
+}) => {
+  const response = await request.get("/", {
+    headers: { "User-Agent": "LinkedInBot/1.0 (+http://www.linkedin.com)" },
+  });
+  const head = (await response.text()).split("</head>")[0]!;
+  const image = head.match(/property="og:image" content="([^"]+)"/)?.[1];
+  expect(image).toMatch(
+    /^https?:\/\/.+\/_next\/static\/media\/studio-preview\.[\w-]+\.jpg$/,
+  );
+  expect(head).toContain(`name="twitter:image" content="${image}"`);
+  expect(head).toContain('property="og:image:width" content="1200"');
+  expect(head).toContain('property="og:image:height" content="630"');
+  expect(head).toContain('property="og:image:alt" content="Meet Mini Me.');
+  expect(head).toMatch(/property="og:description" content="[^"]*interactive 3D studio/);
+
+  const path = new URL(image!).pathname;
+  const asset = await request.get(path);
+  expect(asset.status()).toBe(200);
+  expect(asset.headers()["content-type"]).toContain("image/jpeg");
+  for (const legacy of ["opengraph-image", "twitter-image"]) {
+    const res = await request.get(`/${legacy}?old`, { maxRedirects: 0 });
+    expect(res.status()).toBe(307);
+    expect(new URL(res.headers().location!, res.url()).pathname).toBe(path);
+  }
+});
+
 test("robots.txt disallows analytics and api", async ({ request }) => {
   const res = await request.get("/robots.txt");
   expect(res.ok()).toBeTruthy();

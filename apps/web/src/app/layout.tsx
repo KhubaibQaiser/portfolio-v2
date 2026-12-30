@@ -20,6 +20,7 @@ import {
 import { Room } from "@/features/studio/room";
 import { Studio } from "@/features/studio/studio";
 import { studioTitle } from "@/features/studio/data";
+import preview from "@/features/studio/assets/studio-preview.jpg";
 import {
   knowsAboutFromSkills,
   personJsonLd,
@@ -41,6 +42,14 @@ function asSocialLinks(config: SiteConfig): SocialLink[] {
 export async function generateMetadata(): Promise<Metadata> {
   const [config, hero] = await Promise.all([fetchSiteConfig(), fetchHero()]);
   const title = studioTitle(hero.subtitle);
+  const description = `Step inside ${config.name}’s interactive 3D studio. Explore AI products, spin the globe to see past teams, or ask the AI assistant about a project.`;
+  const image = {
+    url: new URL(preview.src, SITE_URL).href,
+    width: preview.width,
+    height: preview.height,
+    type: "image/jpeg",
+    alt: `Meet Mini Me. A miniature ${config.name} waves from a desk surrounded by AI companions.`,
+  };
   const socialLinks = asSocialLinks(config);
   const twitter = twitterCreatorHandle(socialLinks);
 
@@ -51,7 +60,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${config.name}`,
       default: `${config.name} | ${title}`,
     },
-    description: config.description,
+    description,
     keywords: [
       title,
       "Senior Software Engineer",
@@ -72,12 +81,14 @@ export async function generateMetadata(): Promise<Metadata> {
       url: SITE_URL,
       siteName: config.name,
       title: `${config.name} | ${title}`,
-      description: config.description,
+      description,
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       title: `${config.name} | ${title}`,
-      description: config.description,
+      description,
+      images: [image],
       ...(twitter ? { creator: twitter } : {}),
     },
     robots: {
