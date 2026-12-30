@@ -17,6 +17,7 @@ export type Slide =
 
 type StoryInput = Pick<
   Project,
+  | "type"
   | "title"
   | "slug"
   | "summary"
@@ -45,12 +46,20 @@ function originalGym(p: StoryInput) {
   );
 }
 
+// Released gameplay is bundled like the GymOS artwork. The CMS can replace
+// the preview or gallery independently, including with explicit empty lists.
+const gameplay = "/arcade/gulli-danda/";
+function originalGame(p: StoryInput) {
+  return p.type === "game" && p.slug === "gulli-danda";
+}
+
 export function cardArtwork(p: StoryInput) {
   const thumbnail =
     p.cover_url ||
     p.gallery?.[0]?.url ||
     p.videos?.find((v) => v.poster_url)?.poster_url ||
     p.chapters?.find((c) => c.image_url)?.image_url ||
+    (originalGame(p) && (!p.videos || !p.gallery) ? gameplay + "cover.jpg" : null) ||
     (originalGym(p) && !p.videos ? poster.src : null);
   const metric = p.summary.match(
     /\b[\d,.]+[KM]?\+? (?:daily impressions|engineers|countries|teams|users|downloads)\b/i,
@@ -100,6 +109,20 @@ export function projectStory(p: StoryInput) {
         source,
         image: video.poster_url || p.cover_url || null,
       });
+  }
+  if (originalGame(p)) {
+    if (!p.videos)
+      slides.push({
+        kind: "video",
+        title: "Gameplay in Lahore and Hunza",
+        image: p.cover_url || gameplay + "cover.jpg",
+        source: { type: "file", src: gameplay + "gameplay.mp4" },
+      });
+    if (!p.gallery)
+      images.push(
+        { url: gameplay + "swing.jpg", alt: "A perfectly timed swing in Lahore" },
+        { url: gameplay + "hunza.jpg", alt: "Batting on the helipad in Hunza" },
+      );
   }
   const seen = new Set<string>();
   for (const image of [...images, ...chapters.map((c) => c.image)]) {

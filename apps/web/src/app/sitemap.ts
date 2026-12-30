@@ -21,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const projectsIndexModified = latestUpdatedAt(projects.map((p) => p.updated_at));
 
+  const games = projects.filter((p) => p.type === "game");
   return [
     {
       url: SITE_URL,
@@ -37,6 +38,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {
       url: `${SITE_URL}/projects`,
       lastModified: new Date(projectsIndexModified),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
+    {
+      url: SITE_URL + "/games",
+      lastModified: new Date(
+        games.length
+          ? latestUpdatedAt(games.map((p) => p.updated_at))
+          : siteConfig.updated_at,
+      ),
       changeFrequency: "weekly",
       priority: 0.8,
     },

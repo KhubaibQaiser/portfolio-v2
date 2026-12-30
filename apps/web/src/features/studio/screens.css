@@ -196,6 +196,10 @@
     display: block;
     max-width: 840px;
   }
+  .case-hero .primary {
+    border-radius: 40px;
+    padding: 12px 20px;
+  }
   .case-hero h1 {
     font-size: clamp(35px, 4.2vw, 64px);
   }
@@ -909,5 +913,19 @@ html:has(.studio .chat-panel[open][data-expanded]) {
     .room[data-renderer="ready"] footer .assistant-trigger span span {
       display: none;
     }
+  }
+}
+
+.studio .catalog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  .arcade-entry {
+    color: var(--mint);
+    border-color: #80efd640;
+    background: linear-gradient(130deg, #80efd615, #bebaff10);
+    min-height: 44px;
   }
 }
