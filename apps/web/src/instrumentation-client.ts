@@ -1,4 +1,5 @@
 import posthog from "posthog-js";
+import { launchSource } from "@/lib/analytics/launch-source";
 
 const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 const uiHost = process.env.NEXT_PUBLIC_POSTHOG_UI_HOST ?? "https://us.posthog.com";
@@ -25,6 +26,8 @@ if (token) {
       if (process.env.NODE_ENV === "development") {
         ph.debug();
       }
+      const source = launchSource(new URLSearchParams(window.location.search));
+      if (source) ph.register_for_session({ studio_launch_source: source });
       const env = process.env.NEXT_PUBLIC_POSTHOG_ENVIRONMENT;
       if (env) {
         ph.register({ environment: env });

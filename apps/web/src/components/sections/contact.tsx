@@ -102,6 +102,7 @@ export function ContactSection({ email, studio = false }: ContactSectionProps) {
 
   function handleCopyEmail() {
     navigator.clipboard.writeText(email).then(() => {
+      capturePortfolioEvent(PortfolioEvents.contactIntent, { method: "copy_email" });
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
@@ -140,6 +141,9 @@ export function ContactSection({ email, studio = false }: ContactSectionProps) {
           <div className="mt-6 flex items-center justify-center gap-2">
             <a
               href={`mailto:${email}`}
+              onClick={() =>
+                capturePortfolioEvent(PortfolioEvents.contactIntent, { method: "mailto" })
+              }
               className="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:ring-offset-background flex items-center gap-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
             >
               <Mail className="h-4 w-4" />

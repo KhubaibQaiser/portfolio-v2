@@ -169,13 +169,21 @@ export function createRally(g, play, onServe, onScore) {
     start,
     pause,
     reset,
+    get score() {
+      return tally();
+    },
+    get finished() {
+      return !lives || !tiles.includes(true);
+    },
     get running() {
       return run;
     },
   };
 }
 
-export function playGame(root, play) {
+// Only the visitor's game emits analytics. The TV simulation is autonomous.
+export function playGame(root, play, onRound) {
+  let active = false;
   const $ = (id) => root.querySelector("#" + id);
   const c = $("board");
   const game = createRally(
@@ -195,7 +203,10 @@ export function playGame(root, play) {
     const dt = Math.min(0.045, (t - last) / 1000);
     last = t;
     game.tick(dt, Number(!!keys.ArrowRight) - Number(!!keys.ArrowLeft));
-    if (game.running) raf = requestAnimationFrame(tick);
+    if (game.finished) {
+      active = false;
+      onRound(game.score === 15 ? "won" : "lost", game.score);
+    } else if (game.running) raf = requestAnimationFrame(tick);
   }
   function finger(e) {
     let r = c.getBoundingClientRect();
@@ -232,11 +243,16 @@ export function playGame(root, play) {
     }
     play("serve");
     game.start();
+    if (!active) {
+      active = true;
+      onRound("started", 0);
+    }
     $("start").textContent = "Pause";
     last = performance.now();
     raf = requestAnimationFrame(tick);
   };
   return () => {
+    if (active) onRound("abandoned", game.score);
     cancelAnimationFrame(raf);
     document.removeEventListener("visibilitychange", pause);
     document.removeEventListener("keydown", key);

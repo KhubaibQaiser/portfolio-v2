@@ -1,4 +1,6 @@
 "use client";
+import { capturePortfolioEvent } from "@/lib/analytics/capture-client";
+import { PortfolioEvents } from "@/lib/analytics/events";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cities, locationsFor, cityFor, type StudioData } from "./data";
 
@@ -53,6 +55,11 @@ export function Experience({ data }: { data: StudioData }) {
     instance.current?.focus(0);
   }
   const choose = (i: number) => {
+    if (job !== i)
+      capturePortfolioEvent(PortfolioEvents.roleViewed, {
+        company: data.roles[i]!.company,
+        view: timeline || failed ? "timeline" : "globe",
+      });
     setJob(i);
     const j = locations.findIndex((c) => c === cityFor(data.roles[i]!.location));
     instance.current?.focus(j);

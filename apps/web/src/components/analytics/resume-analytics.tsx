@@ -1,13 +1,16 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSiteConfig } from "@/components/layout/site-config-provider";
 import { capturePortfolioEvent } from "@/lib/analytics/capture-client";
 import { PortfolioEvents } from "@/lib/analytics/events";
 
 export function ResumeViewTracker() {
+  const viewed = useRef(false);
   useEffect(() => {
+    if (viewed.current) return;
+    viewed.current = true;
     capturePortfolioEvent(PortfolioEvents.resumeView);
   }, []);
   return null;

@@ -1,4 +1,6 @@
 import * as T from "three";
+import { PortfolioEvents } from "../../lib/analytics/events";
+import { createFrameSample } from "./quality";
 import { deskSession } from "./collaboration";
 import { rim } from "./hoop";
 import { arcHeight, shotVelocity } from "./physics";
@@ -19,8 +21,11 @@ export async function mount(
     lite,
     onFocus,
     onPause,
+    track,
   },
 ) {
+  const interact = (action, target, enabled) =>
+    track(PortfolioEvents.studioInteraction, { action, target, enabled });
   const play = (...args) => {
     if (!root.hidden) feedback(...args);
   };
@@ -151,6 +156,7 @@ export async function mount(
     const impact = bounce(dt, chairMoving, glassTravel);
     if (hoops.points !== points) {
       updateScore();
+      track(PortfolioEvents.basketballScored, { score: hoops.points });
       play("win", 0.56);
       if (current === 0) $("notice").textContent = "Basket! · Score " + hoops.points;
     }
@@ -362,16 +368,18 @@ export async function mount(
     latch.material = solid(action === "wash" ? 0xff9980 : 0x77ffe3);
     me.body.visible = action !== "wash";
     renderer.shadowMap.needsUpdate = true;
-    if (follow) go(!requested && action === "wave" ? 0 : stops[action][5], false, true);
+    if (follow)
+      moveCamera(!requested && action === "wave" ? 0 : stops[action][5], false, true);
     else if (current) tray();
     status();
     dirty = true;
   }
-  function send(id, manual = true) {
+  function send(id, source = "visitor") {
     stopPour();
     if (action === "play" && !route.length) setTV(false);
     inspecting = false;
-    if (manual) {
+    if (source !== "routine") {
+      if (source === "visitor") interact("character", id);
       stopTour();
       requested = true;
       step = cycle.indexOf(id);
@@ -421,7 +429,7 @@ export async function mount(
     else if (id === "work") walk(x, -3.1);
     else if (id !== "wave") walk(x, aisle);
     walk(x, z);
-    if (follow) go(0, false, true);
+    if (follow) moveCamera(0, false, true);
     if (paused) {
       release = cafeBlend = sofaBlend = 0;
       arrive();
@@ -436,15 +444,16 @@ export async function mount(
     const continueCoffee = !skip && (next === "coffee" || next === "sip");
     if (requested && !continueCoffee) {
       requested = false;
-      if (follow) go(0);
+      if (follow) moveCamera(0);
     }
     // Skipping a brew also skips the sip, as there's no cup to carry.
     step = (step + (skip && next === "coffee" ? 2 : 1)) % cycle.length;
-    send(cycle[step], false);
+    send(cycle[step], "routine");
   }
   function endAction() {
+    interact(requested ? "end_action" : "skip", next);
     stopTour();
-    go(0);
+    moveCamera(0);
     advanceRoutine(true);
   }
   const padHome = pad.position.clone();
@@ -714,7 +723,12 @@ export async function mount(
     running = true,
     detail = lite ? 1 : 1.55,
     lag = 0;
-  function go(id, instant = false, keep = false) {
+  // Only explicit selections count. Tours, auto-follow and resize also move the camera.
+  function go(id) {
+    if (current !== id) interact("camera", shots[id][0]);
+    moveCamera(id);
+  }
+  function moveCamera(id, instant = false, keep = false) {
     if (!keep) {
       follow = false;
       inspecting = id === 1 || id === 11;
@@ -765,7 +779,7 @@ export async function mount(
       (lite ? 730 : 1180) / h,
     );
     renderer.setSize(Math.round(w * d), Math.round(h * d), false);
-    go(current, true, true);
+    moveCamera(current, true, true);
   }
   const pins = [
     ["Freshen up", -8.63, 3.47, -5.6, 9],
@@ -882,11 +896,20 @@ export async function mount(
     chair.visible = true;
     positionPins();
   }
+  const sample = createFrameSample();
+  // Browsers can stop animation frames entirely when the tab loses visibility.
+  document.addEventListener("visibilitychange", sample.suspend, {
+    signal: controller.signal,
+  });
   function frame(now) {
     if (!running) return;
     raf = requestAnimationFrame(frame);
-    if (root.hidden && now - last < 250) return;
+    if (root.hidden && now - last < 250) {
+      sample.suspend();
+      return;
+    }
     if (document.hidden || (!root.hidden && document.querySelector("dialog[open]"))) {
+      sample.suspend();
       stopPour();
       last = now;
       return;
@@ -894,6 +917,7 @@ export async function mount(
     // Advance the same simulation at low frequency behind other studio pages.
     // Never render the hidden canvas or emit sound/haptics on those routes.
     if (root.hidden) {
+      sample.suspend();
       let remaining = Math.min((now - last) / 1000, 1);
       last = now;
       while (remaining > 0) {
@@ -929,12 +953,25 @@ export async function mount(
         state[i] += (target[i] - state[i]) * (paused ? 1 : 1 - Math.exp(-dt * 6.5));
         moving = true;
       }
+    if (paused) sample.suspend();
     if (paused && !dirty && !moving) return;
     render();
     dirty = false;
+    if (!paused && !sample.done) {
+      const result = sample.frame(now);
+      if (result)
+        track(PortfolioEvents.studioPerformance, {
+          mode: lite ? "lite" : "standard",
+          ...result,
+        });
+    }
     if (elapsed > 74 && elapsed < 320 && detail > 0.72) {
       if (++lag > 19) {
         detail *= 0.8;
+        track(PortfolioEvents.studioPerformance, {
+          mode: lite ? "lite" : "standard",
+          phase: "resolution_reduced",
+        });
         lag = 0;
         let w = gl.clientWidth,
           h = gl.clientHeight;
@@ -956,6 +993,7 @@ export async function mount(
   ];
 
   function toggleTV() {
+    interact("tv", "screen", !picture.visible);
     setTV(!picture.visible);
   }
   function setTV(enabled) {
@@ -978,12 +1016,14 @@ export async function mount(
   function toggle(i) {
     let c = circuits[i];
     c.visible = !c.visible;
+    interact("light", lightNames[i], c.visible);
     play("switch");
     lightUpdate();
     $("notice").textContent = lightNames[i] + (c.visible ? " on" : " off");
     tray();
   }
   function master(value) {
+    interact("light", "all", value);
     play("switch");
     circuits.forEach((c) => (c.visible = value));
     lightUpdate();
@@ -1014,8 +1054,9 @@ export async function mount(
   }
   function deskLift() {
     raised = !raised;
+    interact("desk", "raised", raised);
     play(raised ? "lift" : "lower");
-    if (action !== "work" || route.length) send("work");
+    if (action !== "work" || route.length) send("work", "desk");
     if (paused) pose(0);
     renderer.shadowMap.needsUpdate = true;
     tray();
@@ -1059,6 +1100,7 @@ export async function mount(
           tray();
         }),
         button("Wave", () => {
+          interact("character", "wave");
           play("wave");
           wave = clock;
           paused = false;
@@ -1116,7 +1158,7 @@ export async function mount(
       buttons.push(
         info,
         button("Shoot", () => {
-          if (returnIn <= 0) shootAt(targetRim);
+          if (returnIn <= 0) shootAt(targetRim, "button");
         }),
         button("Return ball", returnBall),
       );
@@ -1153,13 +1195,18 @@ export async function mount(
       tray();
     };
   }
-  function resumeDay(track) {
+  function resumeDay(shouldFollow) {
+    interact("routine", shouldFollow ? "follow" : "resume");
     stopTour();
     requested = inspecting = false;
-    follow = track;
+    follow = shouldFollow;
     paused = false;
     pause();
-    go(track && !route.length && action !== "wave" ? stops[action][5] : 0, false, true);
+    moveCamera(
+      shouldFollow && !route.length && action !== "wave" ? stops[action][5] : 0,
+      false,
+      true,
+    );
     status();
   }
   function pause() {
@@ -1171,6 +1218,7 @@ export async function mount(
   $("motion").onclick = () => {
     stopTour();
     paused = !paused;
+    interact("pause", "routine", paused);
     pause();
   };
   $("cycle").onclick = $("end-action").onclick = endAction;
@@ -1208,16 +1256,17 @@ export async function mount(
   $("hints").setAttribute("aria-pressed", true);
 
   $("tour").onclick = () => {
+    interact("tour", "studio", !tour);
     if (tour) {
       stopTour();
       return;
     }
     let order = [2, 3, 10, 4, 8, 6, 7, 9, 0];
-    go(order.shift());
+    moveCamera(order.shift());
     $("tour").textContent = "Stop tour";
     tour = setInterval(() => {
       if (document.querySelector("dialog[open]")) return;
-      go(order.shift());
+      moveCamera(order.shift());
       if (!order.length) stopTour();
     }, 3200);
   };
@@ -1227,7 +1276,15 @@ export async function mount(
     let [a, b] = Array.from(hands.values());
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
+  // Wheel and pinch emit many DOM events. Count discovery once per room mount.
+  const gestures = new Set();
+  function gesture(name) {
+    if (gestures.has(name)) return;
+    gestures.add(name);
+    interact("camera_gesture", name);
+  }
   function zoom(f) {
+    gesture("zoom");
     stopTour();
     target[5] = T.MathUtils.clamp(target[5] * f, 1.55, 44);
     dirty = true;
@@ -1292,7 +1349,8 @@ export async function mount(
     if (!end) return targetRim;
     return end.sub(puck.position).clampLength(0, 15).add(puck.position);
   }
-  function shootAt(end) {
+  function shootAt(end, method) {
+    track(PortfolioEvents.basketballShot, { method });
     const v = shotVelocity(puck.position, end);
     throwBall(v.x, v.z, v.y);
   }
@@ -1348,7 +1406,10 @@ export async function mount(
       zoom(a / Math.max(1, distance()));
       return;
     }
-    if (tap && Math.hypot(v.x - tap[0], v.y - tap[1]) > 5) tap = null;
+    if (tap && Math.hypot(v.x - tap[0], v.y - tap[1]) > 5) {
+      gesture("rotate");
+      tap = null;
+    }
     target[3] = T.MathUtils.clamp(
       target[3] - dx * 0.006,
       current === 11 ? -0.91 : Math.min(-0.12, shots[current][4] - 0.55),
@@ -1370,7 +1431,7 @@ export async function mount(
       if (Math.hypot(dx, dz) < 6) {
         if (current !== 5) go(5);
         else returnBall();
-      } else shootAt(aim(e));
+      } else shootAt(aim(e), "drag");
       return;
     }
     if (!tap) return;

@@ -67,6 +67,10 @@ export function Room() {
           key={n}
           aria-pressed={speed === n}
           onClick={() => {
+            capturePortfolioEvent(PortfolioEvents.studioInteraction, {
+              action: "speed",
+              speed: n,
+            });
             rate.current = n;
             setSpeed(n);
             popover.current?.hidePopover?.();
@@ -91,6 +95,10 @@ export function Room() {
     tools.current?.close();
     setMode(next === "off" ? "invite" : "loading");
     setFocused(false);
+    capturePortfolioEvent(PortfolioEvents.studioInteraction, {
+      action: "quality",
+      target: next,
+    });
     setQuality(next);
   }
   useEffect(() => {
@@ -110,6 +118,11 @@ export function Room() {
       reduced.matches ||
       connection?.saveData ||
       connection?.effectiveType?.includes("2g");
+    const startTime = performance.now();
+    function invite(reason: string) {
+      setMode("invite");
+      capturePortfolioEvent(PortfolioEvents.studioRenderer, { mode: "invite", reason });
+    }
     function failed() {
       if (cancelled) return;
       pending?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -124,7 +137,9 @@ export function Room() {
     async function start() {
       if (!window.WebGL2RenderingContext) return failed();
       if (quality === "off" || (quality === "auto" && defer)) {
-        setMode("invite");
+        invite(
+          quality === "off" ? "off" : reduced.matches ? "reduced_motion" : "connection",
+        );
         return;
       }
       const light = (quality === "auto" ? preferredQuality() : quality) === "lite";
@@ -139,7 +154,7 @@ export function Room() {
             alpha: true,
           });
           if (!pending) {
-            setMode("invite");
+            invite("webgl_caveat");
             return;
           }
         }
@@ -155,6 +170,7 @@ export function Room() {
           failed,
           open,
           onFocus: setFocused,
+          track: capturePortfolioEvent,
           onPause: setPaused,
           locations: locationsFor(data.roles).map((c) => [c.lon, c.lat]),
         });
@@ -166,6 +182,7 @@ export function Room() {
         setMode("ready");
         capturePortfolioEvent(PortfolioEvents.studioRenderer, {
           mode: light ? "lite" : "standard",
+          ready_ms: Math.round(performance.now() - startTime),
         });
       } catch {
         failed();
@@ -206,7 +223,17 @@ export function Room() {
             {data.years} years · {data.countries} countries
           </p>
           <p>{data.intro}</p>
-          <Link className="primary" href="/projects">
+          <Link
+            className="primary"
+            href="/projects"
+            onClick={() =>
+              capturePortfolioEvent(PortfolioEvents.primaryNavClick, {
+                href: "/projects",
+                label: "View projects",
+                location: "hero",
+              })
+            }
+          >
             View projects <ArrowUpRight size={18} />
           </Link>
           <noscript>
