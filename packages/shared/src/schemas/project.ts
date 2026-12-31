@@ -74,9 +74,15 @@ export const projectSchema = z.object({
   status: projectStatusEnum.default("published"),
 });
 
+// Hold back the case study everywhere the public repository is used, including
+// chat and candidate MCP. Admin retains the original row and its publication state.
+export const teaserProjects: ReadonlyMap<string, string> = new Map([
+  ["gulli-danda", "https://gulli-danda.khubaibqaiser.com/"],
+]);
+
 /** Rows saved before `status` existed have none; treat them as published. */
-export function isPublishedProject(p: { status?: ProjectStatus }): boolean {
-  return p.status !== "draft";
+export function isPublishedProject(p: { status?: ProjectStatus; slug: string }): boolean {
+  return p.status !== "draft" && !teaserProjects.has(p.slug);
 }
 
 /** Resume pipelines only — portfolio and admin list show all rows. */

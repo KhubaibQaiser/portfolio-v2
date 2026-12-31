@@ -12,6 +12,20 @@ export function wwwRedirectFunctionCode(apexHost: string): string {
 
   return `function handler(event) {
   var request = event.request;
+  // The teaser replaces the game until launch. S3 and the image optimizer
+  // bypass Next's redirects, so stop old media requests before cache lookup.
+  var path = request.uri;
+  if (path === "/_next/image" && request.querystring.url) {
+    path = request.querystring.url.value.replace(/%2F/gi, "/");
+  }
+  if (path.indexOf("/arcade/gulli-danda/") === 0 ||
+      path.indexOf("/media/") !== -1 && path.endsWith("-gulli-danda-lahore.jpg")) {
+    return {
+      statusCode: 404,
+      statusDescription: "Not Found",
+      headers: { "cache-control": { value: "no-store" } }
+    };
+  }
   var raw = (request.headers.host && request.headers.host.value) || "";
   var hostLower = raw.toLowerCase();
   var needle = "www.${host}";

@@ -74,6 +74,24 @@ describe("FixtureContentRepository", () => {
     expect((await repo.getProjectBySlug("draft-only"))?.slug).toBe("draft-only");
   });
 
+  it("keeps a published teaser in Admin only, even when featured", async () => {
+    const [seed] = await repo.getProjects();
+    const { id: _id, created_at: _c, updated_at: _u, revision: _r, ...values } = seed!;
+    const row = await repo.insertProject({
+      ...values,
+      slug: "gulli-danda",
+      type: "game",
+      status: "published",
+      is_featured: true,
+    });
+    expect(await repo.getProjectBySlug(row.slug)).toBeNull();
+    expect(await repo.getProjects()).not.toContainEqual(row);
+    expect(await repo.getFeaturedProjects()).not.toContainEqual(row);
+    expect(await repo.getAllProjects()).toContainEqual(row);
+    expect(await repo.getProjectById(row.id)).toEqual(row);
+    expect(await repo.getProjectBySlug(seed!.slug)).toEqual(seed);
+  });
+
   it("stores and updates media alt text", async () => {
     const row = await repo.insertMedia({
       filename: "hero-background.webp",
