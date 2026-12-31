@@ -130,6 +130,16 @@ test("public pages have their own canonical URL and allow indexing", async ({
   }
 });
 
+test("old Gulli Danda links temporarily point to the teaser", async ({ request }) => {
+  for (const prefix of ["/projects", "/games", "/studio/projects", "/studio/games"]) {
+    const res = await request.get(prefix + "/gulli-danda", { maxRedirects: 0 });
+    expect(res.status()).toBe(307);
+    expect(new URL(res.headers().location!).href).toBe(
+      "https://gulli-danda.khubaibqaiser.com/",
+    );
+  }
+});
+
 test("games has its own canonical URL and rejects non-game aliases", async ({
   page,
   request,

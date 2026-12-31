@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 import { withPostHogConfig } from "@posthog/nextjs-config";
 import { mediaRemotePatterns } from "@portfolio/deploy/media-remote-patterns";
+import { teaserProjects } from "@portfolio/shared/schemas/project";
 import { PAGE_EXPIRE_TIME_SECONDS } from "./src/lib/page-revalidate";
 // Validate environment at build/start (throws on malformed values).
 import "./src/lib/env";
@@ -50,6 +51,13 @@ const nextConfig: NextConfig = {
     },
   ],
   redirects: async () => [
+    ...Array.from(teaserProjects).flatMap(([slug, destination]) =>
+      ["/projects", "/games", "/studio/projects", "/studio/games"].map((prefix) => ({
+        source: prefix + "/" + slug,
+        destination,
+        permanent: false,
+      })),
+    ),
     { source: "/studio", destination: "/", permanent: true },
     ...[
       "projects",

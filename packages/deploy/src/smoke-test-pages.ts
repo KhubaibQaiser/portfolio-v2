@@ -35,6 +35,9 @@ for (const url of urls) {
     ) {
       throw new Error("Expected the indexable studio layout at " + url);
     }
+    if (/gulli[- ]danda/i.test(html)) {
+      throw new Error("Unreleased game visible at " + url);
+    }
     if (url.pathname === "/" && !html.includes('aria-label="Interactive home studio"')) {
       throw new Error("Studio room missing from the homepage");
     }
@@ -42,23 +45,31 @@ for (const url of urls) {
   console.log(`Verified HTML at ${url}`);
 }
 
-// Optimized images can work even if direct social previews and video requests
-// hit the server Lambda instead of the asset bucket. Exercise the public paths.
-for (const file of ["cover.jpg", "swing.jpg", "hunza.jpg", "gameplay.mp4"]) {
-  const url = new URL("/arcade/gulli-danda/" + file, site);
-  const video = file.endsWith(".mp4");
-  const response = await fetch(url, {
-    method: video ? "GET" : "HEAD",
-    headers: video ? { Range: "bytes=0-1023" } : {},
+// During the teaser period even previously shared links should leave the portfolio.
+for (const path of ["/projects/gulli-danda", "/games/gulli-danda"]) {
+  const response = await fetch(new URL(path, site), {
+    redirect: "manual",
     signal: AbortSignal.timeout(30000),
   });
-  const type = response.headers.get("content-type") ?? "";
+  const location = response.headers.get("location");
   if (
-    response.status !== (video ? 206 : 200) ||
-    !type.startsWith(video ? "video/mp4" : "image/jpeg") ||
-    (video && (await response.arrayBuffer()).byteLength !== 1024)
+    response.status !== 307 ||
+    !location ||
+    new URL(location).href !== "https://gulli-danda.khubaibqaiser.com/"
   ) {
-    throw new Error(`Invalid arcade asset at ${url} (HTTP ${response.status}, ${type})`);
+    throw new Error(
+      `Expected a temporary teaser redirect at ${path}, got ${response.status}`,
+    );
   }
-  console.log(`Verified arcade asset at ${url}`);
+}
+if (domain) {
+  for (const file of ["cover.jpg", "swing.jpg", "hunza.jpg", "gameplay.mp4"]) {
+    const url = new URL("/arcade/gulli-danda/" + file, site);
+    const response = await fetch(url, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (response.status !== 404)
+      throw new Error("Unreleased gameplay accessible at " + url);
+  }
 }
